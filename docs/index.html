@@ -74,6 +74,14 @@ td .tol { color: var(--muted); font-size: 11px; }
 .chart-head .sub { color: var(--muted); font-size: 12.5px; word-break: break-word; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; font-family: var(--mono); }
 .legend span::before { content: ""; display: inline-block; width: 16px; height: 3px; vertical-align: middle; margin-right: 6px; background: currentColor; }
+.lg-band { color: var(--qual); } .lg-band::before { height: 8px !important; opacity: .3; border-top: 1px dashed currentColor; border-bottom: 1px dashed currentColor; }
+.gauge { position: relative; height: 22px; margin: 6px 2px 14px; }
+.gauge .track { position: absolute; left: 0; right: 0; top: 9px; height: 4px; background: var(--surface-2); border-radius: 2px; }
+.gauge .band { position: absolute; top: 5px; height: 12px; background: color-mix(in srgb, var(--ok-fg) 22%, transparent); border: 1px solid var(--ok-fg); border-radius: 3px; }
+.gauge .ref { position: absolute; top: 2px; width: 2px; height: 18px; background: var(--muted); }
+.gauge .mark { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); border: 2px solid var(--surface); }
+.gauge .mark.PASS { background: var(--ok-fg); } .gauge .mark.FAIL { background: var(--err-fg); }
+.gauge .lbl { position: absolute; top: 21px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
 .lg-q { color: var(--quant); } .lg-l { color: var(--qual); } .lg-ls { color: var(--ls); }
 .canvas-box { position: relative; height: 330px; touch-action: none; }
 canvas#chart { width: 100%; height: 100%; display: block; cursor: crosshair; }
@@ -98,7 +106,8 @@ table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 1; }
 td { padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-td.fl { white-space: normal; min-width: 340px; color: var(--muted); }
+td.fl { white-space: normal; min-width: 360px; max-width: 560px; color: var(--muted); }
+#resTable { width: max-content; min-width: 100%; }
 tr.row { cursor: pointer; }
 tr.row[aria-selected="true"] td { background: var(--sel); }
 .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
@@ -173,9 +182,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         </div>
         <div class="legend" id="legend"></div>
         <div class="canvas-box"><canvas id="chart" aria-label="Kromatogram"></canvas></div>
-        <div class="chart-hint">Kenar çizgilerini sürükleyerek başlangıç/bitişi değiştirin · tekerlek: yakınlaştır · çift tık: görünümü sıfırla</div>
+        <div class="chart-hint">Kenar çizgilerini sürükleyerek başlangıç/bitişi değiştirin · tekerlek: yakınlaştır · çift tık: görünümü sıfırla · turuncu kesikli bant: referans oran ±tolerans ile beklenen qualifier</div>
         <div class="toolrow">
           <label><input type="checkbox" id="scaleQual"> Qual'ı quant yüksekliğine ölçekle (yalnız görsel)</label>
+          <label><input type="checkbox" id="showBand" checked> Beklenen qual aralığı</label>
           <button id="btnAuto">Otomatik entegre et</button>
           <button id="btnQualQuant">Qual sınırı = Quant</button>
           <button id="btnAbsent">Pik yok</button>
@@ -531,6 +541,22 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(pk.start), Y(pk.baseStart * s)); ctx.lineTo(X(pk.end), Y(pk.baseEnd * s)); ctx.stroke();
     };
     fillPeak(qt, r.quant, cq, 1); if (lt) fillPeak(lt, r.qual, cl, sc);
+    // beklenen qualifier bandı: qual baseline + (quant - quant baseline) × referans × (1 ∓ tolerans)
+    const j = r.ion;
+    if ($("showBand").checked && lt && r.quant && j && j.low !== null && !r.markedAbsent) {
+      const pk = r.quant, qb = r.qual || pk;
+      const qs = qb === r.qual ? [r.qual.start, r.qual.end, r.qual.baseStart, r.qual.baseEnd]
+        : [pk.start, pk.end, C.interp(pk.start, lt.rt, lt.intensity), C.interp(pk.end, lt.rt, lt.intensity)];
+      const xs = [pk.start]; for (let i = 0; i < qt.rt.length; i++) if (qt.rt[i] > pk.start && qt.rt[i] < pk.end) xs.push(qt.rt[i]); xs.push(pk.end);
+      const net = (x) => Math.max(0, C.interp(x, qt.rt, qt.intensity) - (pk.baseStart + (pk.baseEnd - pk.baseStart) * (x - pk.start) / (pk.end - pk.start)));
+      const lb = (x) => (x <= qs[0] ? qs[2] : x >= qs[1] ? qs[3] : qs[2] + (qs[3] - qs[2]) * (x - qs[0]) / (qs[1] - qs[0]));
+      const lo = xs.map((x) => [X(x), Y((lb(x) + net(x) * j.low / 100) * sc)]), hi = xs.map((x) => [X(x), Y((lb(x) + net(x) * j.high / 100) * sc)]);
+      ctx.beginPath(); hi.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); lo.slice().reverse().forEach(([px, py]) => ctx.lineTo(px, py)); ctx.closePath();
+      ctx.globalAlpha = 0.16; ctx.fillStyle = cl; ctx.fill(); ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = cl; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      for (const edge of [lo, hi]) { ctx.beginPath(); edge.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
     const trace = (t, color, s) => {
       ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath(); let started = false;
       for (let i = 0; i < t.rt.length; i++) {
@@ -550,7 +576,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     function handle(px, color, low) { const y = low ? H - PAD.b - 14 : PAD.t + 14; ctx.fillStyle = color; ctx.fillRect(px - 4, y - 9, 8, 18); }
     $("legend").innerHTML = `<span class="lg-q">Quant ${esc(C.quantLabel(r.analyte))} (event ${qt.event})</span>` +
       (lt ? `<span class="lg-l">Qual ${esc(C.qualLabel(r.analyte))}${sc !== 1 ? " ×" + sc.toFixed(2) : ""}</span>` : (r.analyte.qualQ1 !== null ? `<span class="lg-l">Qual ${esc(C.qualLabel(r.analyte))} dosyada yok</span>` : "")) +
-      (isFinite(lsS) ? `<span class="lg-ls">LabSolutions sınırları</span>` : "");
+      (isFinite(lsS) ? `<span class="lg-ls">LabSolutions sınırları</span>` : "") +
+      ($("showBand").checked && lt && r.ion && r.ion.low !== null && !r.markedAbsent ? `<span class="lg-band">Beklenen qual: %${r.ion.low.toFixed(1)}–%${r.ion.high.toFixed(1)}</span>` : "");
     renderInfo();
   }
   function niceTicks(a, b, n) {
@@ -578,7 +605,15 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       const qv = r.ratioBasis === "height" ? [r.qual && r.qual.height, r.quant && r.quant.height] : [r.qual && r.qual.area, r.quant && r.quant.area];
       const calc = rr === null ? "" : `<span class="v">${fmtInt(qv[0])} / ${fmtInt(qv[1])} × 100 = %${rr.toFixed(2)}</span>`;
       const lim = j && j.low !== null ? `<span class="v">kabul: %${j.reference.toFixed(1)} × ${(1 - j.tolerance).toFixed(2)} = %${j.low.toFixed(1)} … %${j.reference.toFixed(1)} × ${(1 + j.tolerance).toFixed(2)} = %${j.high.toFixed(1)}</span>` : "";
-      h += `<div class="ro"><span class="t">İyon oranı (qual/quant, ${r.ratioBasis === "height" ? "yükseklik" : "alan"}) ${decPill(r)}</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span>${calc}<span class="v">${exp}</span>${lim}</div>`;
+      let gauge = "";
+      if (j && j.low !== null && rr !== null) {
+        const lo = Math.min(j.low, rr) * 0.85, hi = Math.max(j.high, rr) * 1.1, P = (v) => (100 * (v - lo) / (hi - lo)).toFixed(1) + "%";
+        gauge = `<div class="gauge" role="img" aria-label="Ölçülen oran %${rr.toFixed(1)}, kabul aralığı %${j.low.toFixed(1)}–%${j.high.toFixed(1)}">` +
+          `<div class="track"></div><div class="band" style="left:${P(j.low)};width:calc(${P(j.high)} - ${P(j.low)})"></div>` +
+          `<div class="ref" style="left:${P(j.reference)}"></div><div class="mark ${j.decision}" style="left:${P(rr)}"></div>` +
+          `<span class="lbl" style="left:${P(j.low)}">${j.low.toFixed(1)}</span><span class="lbl" style="left:${P(j.high)}">${j.high.toFixed(1)}</span></div>`;
+      }
+      h += `<div class="ro"><span class="t">İyon oranı (qual/quant, ${r.ratioBasis === "height" ? "yükseklik" : "alan"}) ${decPill(r)}</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span>${gauge}${calc}<span class="v">${exp}</span>${lim}</div>`;
     }
     if (!C.isIstd(a)) {
       const ir = r.istdResult;
@@ -650,6 +685,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   cv.addEventListener("dblclick", () => drawChart(true));
   new ResizeObserver(() => drawChart()).observe(cv.parentElement);
   $("scaleQual").addEventListener("change", () => drawChart());
+  $("showBand").addEventListener("change", () => drawChart());
 
   function afterEdit(full) {
     const sr = curSample(); if (!sr) return;

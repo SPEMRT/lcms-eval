@@ -287,6 +287,10 @@
         expectedRatio: opt(r.expected_ion_ratio_pct), ratioTol: opt(r.ion_ratio_tolerance_pct), notes: (r.notes || "").trim(),
       });
     });
+    const istds = new Set(m.analytes.filter(isIstd).map((a) => a.name));
+    m.analytes.forEach((a) => {
+      if (a.istd && !isIstd(a) && !istds.has(a.istd)) m.warnings.push(`'${a.name}' için iç standart '${a.istd}' metotta ISTD olarak tanımlı değil.`);
+    });
     const names = m.analytes.map((a) => a.name);
     [...new Set(names.filter((x, i) => names.indexOf(x) !== i))].forEach((d) =>
       m.warnings.push(`'${d}' adı metotta birden fazla kez geçiyor; adlar benzersiz olmalı.`));
@@ -426,11 +430,14 @@
 
   function linkIstd(sr) {
     for (const r of sr.results) {
-      r.istdArea = null;
-      if (r.analyte.istd) {
-        const ir = sr.results.find((x) => x.analyte.name === r.analyte.istd);
-        if (ir && ir.quant && !ir.markedAbsent) r.istdArea = ir.quant.area;
-      }
+      r.istdArea = null; r.istdResult = null;
+      r.flags = r.flags.filter((f) => f.code !== "ISTD_MISSING");
+      if (!r.analyte.istd || isIstd(r.analyte)) continue;
+      const ir = sr.results.find((x) => x.analyte.name === r.analyte.istd) || null;
+      r.istdResult = ir;
+      if (ir && ir.quant && !ir.markedAbsent && ir.quant.area > 0 && !ir.flags.some((f) => f.level === ERROR)) r.istdArea = ir.quant.area;
+      else if (r.quant && !r.markedAbsent && !r.flags.some((f) => f.level === ERROR))
+        r.flags.push({ level: WARN, code: "ISTD_MISSING", message: ir ? `İç standart (${r.analyte.istd}) piki yok; Alan/ISTD hesaplanamadı.` : `İç standart '${r.analyte.istd}' metotta bulunamadı.` });
     }
   }
   function evaluateSample(file, method, s) {

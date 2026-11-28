@@ -100,6 +100,10 @@ def load_method(path: str | Path) -> Method:
             expected_ratio=_opt(row.get("expected_ion_ratio_pct")),
             ratio_tol=_opt(row.get("ion_ratio_tolerance_pct")),
             notes=row.get("notes", "").strip()))
+    istds = {a.name for a in m.analytes if a.is_istd}
+    for a in m.analytes:
+        if a.istd and not a.is_istd and a.istd not in istds:
+            m.warnings.append(f"'{a.name}' için iç standart '{a.istd}' metotta ISTD olarak tanımlı değil.")
     names = [a.name for a in m.analytes]
     for d in sorted({x for x in names if names.count(x) > 1}):
         m.warnings.append(f"'{d}' adı metotta birden fazla kez geçiyor; adlar benzersiz olmalı.")

@@ -117,3 +117,16 @@ def test_export(tmp_path):
     wb = load_workbook(out)
     assert {"Sonuçlar", "Kontrol listesi", "Alan matrisi", "İyon oranı matrisi", "Ayarlar"} <= set(wb.sheetnames)
     assert wb["Sonuçlar"].max_row == len(m.analytes) + 1
+
+
+def test_istd_link_and_missing_flag():
+    from lcms_eval.evaluate import link_istd
+    m = load_method(METHOD)
+    sr = evaluate_sample(read_labsolutions_txt(MC_FILE), m, Settings())
+    fent = sr.get("Fentanyl")
+    assert fent.istd_result is sr.get("Fentanyl-d5")
+    assert fent.response == pytest.approx(fent.quant.area / sr.get("Fentanyl-d5").quant.area)
+    sr.get("Fentanyl-d5").marked_absent = True
+    link_istd(sr)
+    assert fent.istd_area is None and any(f.code == "ISTD_MISSING" for f in fent.flags)
+    assert fent.status == "Kontrol et"

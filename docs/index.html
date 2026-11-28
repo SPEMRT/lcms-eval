@@ -74,13 +74,17 @@ canvas#chart { width: 100%; height: 100%; display: block; cursor: crosshair; }
 .ro.q { border-left: 3px solid var(--quant); } .ro.l { border-left: 3px solid var(--qual); }
 .flags { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .flag-uyarı { color: var(--warn-fg); } .flag-hata { color: var(--err-fg); } .flag-bilgi { color: var(--muted); }
+.istd-tag { font-size: 11px; font-weight: 500; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.ro.istd { border-left: 3px solid var(--muted); }
+.ro button.link { border: none; background: none; padding: 0; color: var(--quant); text-decoration: underline; cursor: pointer; font-size: 12.5px; align-self: flex-start; }
+.method-tbl select { font: inherit; font-size: 12px; padding: 3px 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--fg); max-width: 170px; }
 .note { font-size: 12.5px; color: var(--muted); font-style: italic; }
 .tbl-wrap { overflow: auto; max-height: 46vh; }
 table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 1; }
 td { padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-td.fl { white-space: normal; min-width: 220px; color: var(--muted); }
+td.fl { white-space: normal; min-width: 340px; color: var(--muted); }
 tr.row { cursor: pointer; }
 tr.row[aria-selected="true"] td { background: var(--sel); }
 .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
@@ -159,6 +163,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <div class="panel">
         <div class="tbl-tools">
           <label><input type="checkbox" id="onlyReview"> Yalnız kontrol gerekenler</label>
+          <label><input type="checkbox" id="hideIstd"> İç standartları gizle</label>
+          <label><input type="checkbox" id="groupIstd"> İç standarda göre grupla</label>
           <span class="cnt" id="tblCount"></span>
         </div>
         <div class="tbl-wrap"><table id="resTable"></table></div>
@@ -226,7 +232,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   const STATUS_CLASS = { "Uygun": "st-ok", "Onaylandı": "st-appr", "Onaylandı (uyarılı)": "st-appr", "Kontrol et": "st-warn", "Pik bulunamadı": "st-err", "Pik yok (analist)": "st-abs" };
   const needsReview = (r) => ["Kontrol et", "Pik bulunamadı"].includes(C.status(r));
 
-  const state = { method: null, settings: Object.assign({}, C.DEFAULT_SETTINGS), samples: [], si: -1, cur: null, onlyReview: false, view: null, drag: null };
+  const state = { method: null, settings: Object.assign({}, C.DEFAULT_SETTINGS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: false, groupIstd: false, view: null, drag: null };
 
   // ------------------------------------------------------------- yardımcı
   let toastT;
@@ -329,7 +335,17 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 
   // ------------------------------------------------------------ render
   const curSample = () => state.samples[state.si] || null;
-  const visibleResults = () => { const s = curSample(); if (!s) return []; return state.onlyReview ? s.results.filter(needsReview) : s.results; };
+  function visibleResults() {
+    const s = curSample(); if (!s) return [];
+    let rs = state.onlyReview ? s.results.filter(needsReview) : s.results.slice();
+    if (state.hideIstd) rs = rs.filter((r) => !C.isIstd(r.analyte));
+    if (state.groupIstd) {
+      const order = state.method.analytes.filter(C.isIstd).map((a) => a.name);
+      const key = (r) => { const g = C.isIstd(r.analyte) ? r.analyte.name : r.analyte.istd; const i = order.indexOf(g); return (i < 0 ? 999 : i) * 2 + (C.isIstd(r.analyte) ? 0 : 1); };
+      rs = rs.map((r, i) => [r, i]).sort((a, b) => key(a[0]) - key(b[0]) || a[1] - b[1]).map((p) => p[0]);
+    }
+    return rs;
+  }
 
   function renderAll() {
     $("exportBtn").disabled = !state.samples.length;
@@ -356,14 +372,14 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   }
 
   const COLS = [["Analit"], ["Tip"], ["Bekl. RT", "n"], ["RT", "n"], ["ΔRT", "n"], ["Quant alan", "n"], ["Qual alan", "n"], ["İyon oranı %", "n"],
-    ["Bekl. oran %", "n"], ["S/N", "n"], ["Alan/ISTD", "n"], ["Ent."], ["Durum"], ["Uyarılar"]];
+    ["Bekl. oran %", "n"], ["S/N", "n"], ["İç standart"], ["Alan/ISTD", "n"], ["Ent."], ["Durum"], ["Uyarılar"]];
   function rowCells(r) {
     const a = r.analyte, abs = r.markedAbsent, q = abs ? null : r.quant, l = abs ? null : r.qual;
     const drt = q && a.expectedRt !== null ? q.rt - a.expectedRt : null;
     const st = C.status(r);
     return [esc(a.name), esc(a.type), fmt(a.expectedRt), fmt(q && q.rt), drt === null ? "" : (drt >= 0 ? "+" : "") + drt.toFixed(3),
       fmtInt(q && q.area), fmtInt(l && l.area), fmt(abs ? null : C.ratio(r), 1), fmt(a.expectedRatio, 1), fmt(q && q.sn, 0),
-      fmt(abs ? null : C.response(r), 4), C.isManual(r) ? "M" : "", `<span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>`,
+      C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : esc(a.istd), fmt(abs ? null : C.response(r), 4), C.isManual(r) ? "M" : "", `<span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>`,
       esc(r.flags.filter((f) => f.level !== "bilgi").map((f) => f.message).join(" · "))];
   }
   function renderTable() {
@@ -373,7 +389,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     let h = "<thead><tr>" + COLS.map(([c, k]) => `<th class="${k || ""}">${c}</th>`).join("") + "</tr></thead><tbody>";
     rs.forEach((r, i) => {
       h += `<tr class="row" data-i="${i}" aria-selected="${r === state.cur}">` + rowCells(r).map((v, j) =>
-        `<td class="${COLS[j][1] || ""}${j === 13 ? " fl" : ""}">${v}</td>`).join("") + "</tr>";
+        `<td class="${COLS[j][1] || ""}${j === COLS.length - 1 ? " fl" : ""}">${v}</td>`).join("") + "</tr>";
     });
     t.innerHTML = h + "</tbody>";
     const all = curSample().results, nrev = all.filter(needsReview).length;
@@ -509,12 +525,28 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       const exp = a.expectedRatio !== null && a.ratioTol !== null ? `beklenen %${a.expectedRatio} ±%${a.ratioTol} (bağıl)` : "beklenen oran tanımlı değil";
       h += `<div class="ro"><span class="t">İyon oranı (qual/quant)</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span><span class="v">${exp}</span></div>`;
     }
+    if (!C.isIstd(a)) {
+      const ir = r.istdResult;
+      if (!a.istd) h += `<div class="ro istd"><span class="t">İç standart</span><span class="v">metotta tanımlı değil</span></div>`;
+      else {
+        const ip = ir && !ir.markedAbsent ? ir.quant : null;
+        h += `<div class="ro istd"><span class="t">İç standart: ${esc(a.istd)}</span>` +
+          (ip ? `<span class="v">RT ${ip.rt.toFixed(3)} · alan ${fmtInt(ip.area)} · ${esc(C.status(ir))}</span>` +
+            `<span class="big">${fmt(C.response(r), 4) || "—"}</span><span class="v">Alan/ISTD${r.quant ? " · RRT " + (r.quant.rt / ip.rt).toFixed(3) : ""}</span>`
+            : `<span class="v">${ir ? "pik yok" : "metotta bulunamadı"}</span>`) +
+          (ir ? `<button class="link" id="jumpIstd">İç standarda git</button>` : "") + "</div>";
+      }
+    } else {
+      const linked = curSample().results.filter((x) => x.analyte.istd === a.name);
+      h += `<div class="ro istd"><span class="t">Bu iç standarda bağlı analitler (${linked.length})</span><span class="v" style="font-family:var(--sans)">${esc(linked.map((x) => x.analyte.name).join(", ")) || "yok"}</span></div>`;
+    }
     if (r.lsRef) {
       const ls = r.lsRef;
       h += `<div class="ro" style="border-left:3px solid var(--ls)"><span class="t">LabSolutions</span><span class="v">RT ${esc(ls["R. Time"])} · ${esc(ls["Start Time"])}–${esc(ls["End Time"])}</span>` +
         `<span class="big">${esc(ls.Area || "—")}</span><span class="v">${esc(ls.Mode || "")}${r.lsSameBoundsArea !== undefined ? " · aynı sınırlarla bu program: " + fmtInt(r.lsSameBoundsArea) : ""}</span></div>`;
     }
     $("readout").innerHTML = h;
+    const j = $("jumpIstd"); if (j) j.onclick = () => { const ir = r.istdResult; if (!visibleResults().includes(ir)) { state.hideIstd = false; $("hideIstd").checked = false; state.onlyReview = false; $("onlyReview").checked = false; state.cur = ir; renderTable(); } selectResult(ir, true); };
     const st = C.status(r);
     $("flagList").innerHTML = `<div><span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>${C.isManual(r) ? ' <span class="pill st-abs">manuel</span>' : ""}</div>` +
       r.flags.map((f) => `<div class="flag-${f.level}">• ${esc(f.message)}</div>`).join("") +
@@ -567,7 +599,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   function afterEdit(full) {
     const sr = curSample(); if (!sr) return;
     C.linkIstd(sr);
-    if (C.isIstd(state.cur.analyte)) { renderTable(); } else { refreshCurrentRow(); drawChart(); }
+    if (C.isIstd(state.cur.analyte)) { C.batchIstdCheck(state.samples, state.settings); renderTable(); } else { refreshCurrentRow(); drawChart(); }
     if (full) { renderMatrix(); if (!$("view-method").hidden) renderMethod(); }
   }
   $("btnAuto").addEventListener("click", () => { if (state.cur) { C.reintegrateAuto(state.cur, state.settings); afterEdit(true); drawChart(true); } });
@@ -590,6 +622,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); selectResult(rs[i - 1], true); }
   });
   $("onlyReview").addEventListener("change", (e) => { state.onlyReview = e.target.checked; renderTable(); });
+  $("hideIstd").addEventListener("change", (e) => { state.hideIstd = e.target.checked; renderTable(); });
+  $("groupIstd").addEventListener("change", (e) => { state.groupIstd = e.target.checked; renderTable(); });
 
   // ------------------------------------------------------------- seri özeti
   function renderMatrix() {
@@ -630,17 +664,19 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   function renderMethod() {
     const m = state.method, t = $("methodTable"); if (!m) { t.innerHTML = ""; return; }
     let h = "<thead><tr><th>Analit</th><th>Tip</th><th>Quant</th><th>Qual</th>" + MFIELDS.map(([, l]) => `<th>${l}</th>`).join("") +
-      "<th class='n'>Seri ort. oran ± SD (n)</th><th>ISTD</th><th>Not</th></tr></thead><tbody>";
+      "<th class='n'>Seri ort. oran ± SD (n)</th><th>İç standart</th><th>Not</th></tr></thead><tbody>";
     m.analytes.forEach((a, i) => {
       const sr = a.qualQ1 !== null ? seriesRatio(a.name) : null;
       h += `<tr><td>${esc(a.name)}</td><td>${esc(a.type)}</td><td class="n">${esc(C.quantLabel(a))}</td><td class="n">${esc(C.qualLabel(a))}</td>` +
         MFIELDS.map(([k]) => `<td><input id="m-${i}-${k}" data-i="${i}" data-k="${k}" inputmode="decimal" value="${a[k] === null ? "" : esc(a[k])}" aria-label="${esc(a.name)} ${k}"></td>`).join("") +
         `<td class="n">${sr ? sr.m.toFixed(1) + (sr.sd !== null ? " ± " + sr.sd.toFixed(1) : "") + " (" + sr.n + ")" : ""}</td>` +
-        `<td>${esc(a.istd)}</td><td><input class="wide" id="m-${i}-notes" data-i="${i}" data-k="notes" value="${esc(a.notes)}" aria-label="${esc(a.name)} not"></td></tr>`;
+        `<td>${C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : `<select id="m-${i}-istd" data-i="${i}" aria-label="${esc(a.name)} iç standart"><option value="">—</option>` + m.analytes.filter(C.isIstd).map((x) => `<option ${x.name === a.istd ? "selected" : ""}>${esc(x.name)}</option>`).join("") + (a.istd && !m.analytes.some((x) => C.isIstd(x) && x.name === a.istd) ? `<option selected>${esc(a.istd)}</option>` : "") + "</select>"}</td><td><input class="wide" id="m-${i}-notes" data-i="${i}" data-k="notes" value="${esc(a.notes)}" aria-label="${esc(a.name)} not"></td></tr>`;
     });
     t.innerHTML = h + "</tbody>";
   }
   $("methodTable").addEventListener("change", (e) => {
+    const sel = e.target.closest("select");
+    if (sel) { state.method.analytes[+sel.dataset.i].istd = sel.value; methodChanged(); return; }
     const inp = e.target.closest("input"); if (!inp) return;
     const a = state.method.analytes[+inp.dataset.i], k = inp.dataset.k;
     if (k === "notes") a.notes = inp.value.trim();
@@ -650,7 +686,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   function methodChanged() {
     state.method.name = state.method.name.replace(/\.csv$/i, "") .replace(/_duzenlendi$/, "") + "_duzenlendi.csv";
     lsSet("lcmseval.method", JSON.stringify({ name: state.method.name, text: C.methodToCsv(state.method) }));
-    state.samples.forEach((sr) => sr.results.forEach((r) => C.updateFlags(r, state.settings)));
+    state.samples.forEach((sr) => { sr.results.forEach((r) => C.updateFlags(r, state.settings)); C.linkIstd(sr); });
     C.batchIstdCheck(state.samples, state.settings);
     $("methodChip").innerHTML = "Metot: " + esc(state.method.name) + " · " + state.method.analytes.length + " analit";
     renderSamples(); renderTable(); renderMatrix();
@@ -687,7 +723,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     const inp = e.target; const k = inp.dataset.k; if (!k) return;
     state.settings[k] = inp.type === "checkbox" ? inp.checked : (parseFloat(inp.value) || 0);
     lsSet("lcmseval.settings", JSON.stringify(state.settings));
-    state.samples.forEach((sr) => sr.results.forEach((r) => C.updateFlags(r, state.settings)));
+    state.samples.forEach((sr) => { sr.results.forEach((r) => C.updateFlags(r, state.settings)); C.linkIstd(sr); });
     C.batchIstdCheck(state.samples, state.settings);
     renderAll(); toast("Uyarılar güncellendi. Arama ayarları için yeniden entegre edin.");
   });

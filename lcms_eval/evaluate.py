@@ -51,6 +51,7 @@ class AnalyteResult:
     marked_absent: bool = False    # analist "pik yok" dedi
     ls_ref: dict | None = None     # LabSolutions kantitatif sonuç satırı (varsa)
     istd_area: float | None = None
+    istd_result: "AnalyteResult | None" = None
 
     @property
     def ratio(self) -> float | None:
@@ -229,12 +230,22 @@ def evaluate_sample(sample: LabSolutionsFile, method: Method, s: Settings) -> Sa
 
 
 def link_istd(sr: SampleResult) -> None:
+    """Her analiti metotta tanımlı iç standardına bağlar; ISTD piki yoksa uyarı ekler."""
     for r in sr.results:
         r.istd_area = None
-        if r.analyte.istd:
-            ir = sr.get(r.analyte.istd)
-            if ir is not None and ir.quant is not None and not ir.marked_absent:
-                r.istd_area = ir.quant.area
+        r.istd_result = None
+        r.flags = [f for f in r.flags if f.code != "ISTD_MISSING"]
+        if not r.analyte.istd or r.analyte.is_istd:
+            continue
+        ir = sr.get(r.analyte.istd)
+        r.istd_result = ir
+        if (ir is not None and ir.quant is not None and not ir.marked_absent and ir.quant.area > 0
+                and not any(f.level == ERROR for f in ir.flags)):
+            r.istd_area = ir.quant.area
+        elif r.quant is not None and not r.marked_absent and not any(f.level == ERROR for f in r.flags):
+            msg = (f"İç standart ({r.analyte.istd}) piki yok; Alan/ISTD hesaplanamadı." if ir is not None
+                   else f"İç standart '{r.analyte.istd}' metotta bulunamadı.")
+            r.flags.append(Flag(WARN, "ISTD_MISSING", msg))
 
 
 def batch_istd_check(samples: list[SampleResult], s: Settings) -> None:

@@ -583,6 +583,7 @@ class MainWindow(QMainWindow):
             for sr in self.samples:
                 for r in sr.results:
                     update_flags(r, self.settings)
+                link_istd(sr)
             batch_istd_check(self.samples, self.settings)
             self.refresh_all()
             self.statusBar().showMessage("Ayarlar uygulandı; uyarılar güncellendi. Pik arama ayarlarının "

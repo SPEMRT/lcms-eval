@@ -246,7 +246,8 @@
   // ----------------------------------------------------------------- metot
   const METHOD_COLUMNS = ["id", "analyte", "type", "quant_q1", "quant_q3", "qual_q1", "qual_q3",
     "expected_rt_min", "rt_tolerance_min", "internal_standard", "expected_ion_ratio_pct",
-    "ion_ratio_tolerance_pct", "notes"];
+    "ion_ratio_tolerance_pct", "notes", "ion_ratio_reference_mode", "ion_ratio_basis", "ion_ratio_tolerance_mode",
+    "exclude_cal_levels"];
 
   function parseCsv(text, delim) {
     const rows = []; let row = [], f = "", q = false;
@@ -285,6 +286,9 @@
         quantQ1: q1, quantQ3: q3, qualQ1: opt(r.qual_q1), qualQ3: opt(r.qual_q3),
         expectedRt: opt(r.expected_rt_min), rtTol: opt(r.rt_tolerance_min), istd: (r.internal_standard || "").trim(),
         expectedRatio: opt(r.expected_ion_ratio_pct), ratioTol: opt(r.ion_ratio_tolerance_pct), notes: (r.notes || "").trim(),
+        ratioRefMode: (r.ion_ratio_reference_mode || "").trim().toLowerCase(), ratioBasis: (r.ion_ratio_basis || "").trim().toLowerCase(),
+        ratioTolMode: (r.ion_ratio_tolerance_mode || "").trim().toLowerCase(),
+        excludeCalLevels: (r.exclude_cal_levels || "").split("|").map((x) => x.trim()).filter(Boolean),
       });
     });
     const istds = new Set(m.analytes.filter(isIstd).map((a) => a.name));
@@ -301,7 +305,8 @@
     const esc = (s) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
     const lines = [METHOD_COLUMNS.join(",")];
     for (const a of m.analytes) lines.push([a.id, a.name, a.type, f(a.quantQ1), f(a.quantQ3), f(a.qualQ1), f(a.qualQ3),
-      f(a.expectedRt), f(a.rtTol), a.istd, f(a.expectedRatio), f(a.ratioTol), a.notes].map((v) => esc(String(v))).join(","));
+      f(a.expectedRt), f(a.rtTol), a.istd, f(a.expectedRatio), f(a.ratioTol), a.notes, a.ratioRefMode || "", a.ratioBasis || "",
+      a.ratioTolMode || "", (a.excludeCalLevels || []).join("|")].map((v) => esc(String(v))).join(","));
     return "﻿" + lines.join("\r\n") + "\r\n";
   }
   const isIstd = (a) => a.type.trim().toUpperCase() === "ISTD";
@@ -313,13 +318,17 @@
     search_window_min: 0.15, default_rt_tol_min: 0.10, qual_search_min: 0.05, qq_rt_tol_min: 0.025,
     min_sn_detect: 3, min_sn_quant: 10, max_width_min: 0.30, max_asymmetry: 2.5, second_peak_frac: 0.5,
     istd_dev_pct: 50, ls_area_dev_pct: 5, qual_same_bounds: false,
+    ratio_tolerance_pct: 30, ratio_tolerance_mode: "fixed", ratio_basis: "area", ratio_reference_mode: "calibrator_mean",
+    ratio_rsd_warn_pct: 20, qualifier_rule: "all",
   };
   const INFO = "bilgi", WARN = "uyarı", ERROR = "hata";
 
   function ratio(r) {
-    if (!r.quant || !r.qual || r.quant.area <= 0 || r.qual.area <= 0) return null;
-    return 100 * r.qual.area / r.quant.area;
+    if (!r.quant || !r.qual || r.markedAbsent) return null;
+    if (r.ratioBasis === "height") return r.qual.height > 0 ? IR.computeRatio(r.quant.height, r.qual.height) : null;
+    return r.qual.area > 0 ? IR.computeRatio(r.quant.area, r.qual.area) : null;
   }
+  const ionDecision = (r) => (r.analyte.qualQ1 === null ? "" : (r.ion ? r.ion.decision : "NA"));
   const response = (r) => (!r.quant || !r.istdArea ? null : r.quant.area / r.istdArea);
   const isManual = (r) => [r.quant, r.qual].some((p) => p && p.mode === "Manuel");
   function status(r) {
@@ -356,7 +365,7 @@
     const qt = pickTrace(file, a.quantQ1, a.quantQ3, a.expectedRt);
     const ql = pickTrace(file, a.qualQ1, a.qualQ3, a.expectedRt);
     const r = { analyte: a, quantTrace: qt, qualTrace: ql, quant: null, qual: null, flags: [],
-      reviewed: false, markedAbsent: false, lsRef: lsRow(file, a), istdArea: null };
+      reviewed: false, markedAbsent: false, lsRef: lsRow(file, a), istdArea: null, ratioBasis: "area", ion: null, ionRef: null };
     if (!qt) { updateFlags(r, s); return r; }
     let center = a.expectedRt;
     if (center === null) { let im = 0; qt.intensity.forEach((v, i) => { if (v > qt.intensity[im]) im = i; }); center = qt.rt[im]; }
@@ -402,13 +411,6 @@
       else if (!ql || ql.area <= 0 || (ql.sn !== null && ql.sn < s.min_sn_detect)) add(WARN, "QUAL_NOT_FOUND", "Qual piki bulunamadı.");
       else {
         if (Math.abs(ql.rt - q.rt) > s.qq_rt_tol_min) add(WARN, "QQ_RT", `Quant/qual RT farkı ${sgn(ql.rt - q.rt, 3)} dk.`);
-        const rr = ratio(r);
-        if (a.expectedRatio === null || a.ratioTol === null) add(INFO, "RATIO_UNDEFINED", "Beklenen iyon oranı/tolerans metotta tanımlı değil.");
-        else if (rr !== null) {
-          const dev = 100 * (rr - a.expectedRatio) / a.expectedRatio;
-          if (Math.abs(dev) > a.ratioTol)
-            add(WARN, "RATIO_OUT", `İyon oranı %${rr.toFixed(1)}, beklenen %${a.expectedRatio} ±%${a.ratioTol} (bağıl sapma ${sgn(dev, 0)}%).`);
-        }
       }
     }
     if (r.lsRef) compareLs(r, s, add);
@@ -441,7 +443,8 @@
     }
   }
   function evaluateSample(file, method, s) {
-    const sr = { file, results: method.analytes.map((a) => evaluateAnalyte(file, a, s)) };
+    const sr = { file, results: method.analytes.map((a) => evaluateAnalyte(file, a, s)),
+      sampleType: guessSampleType(file.sampleName), calLevel: guessLevel(file.sampleName) };
     linkIstd(sr);
     return sr;
   }
@@ -463,11 +466,109 @@
     }
   }
 
+
+  // ------------------------------------------------------------- iyon oranı
+  // iyon_orani_spesifikasyonu.md — Python lcms_eval/ion_ratio.py ile aynı
+  const IR = (function () {
+    const valid = (v) => typeof v === "number" && isFinite(v) && v >= 0;
+    function computeRatio(quant, qual) { return !valid(quant) || !valid(qual) || quant <= 0 ? null : 100 * qual / quant; }
+    function tieredTolerance(ref) { return ref > 50 ? 0.20 : ref > 20 ? 0.25 : ref > 10 ? 0.30 : 0.50; }
+    const effTol = (cfg, ref) => (cfg.toleranceMode === "tiered" ? tieredTolerance(ref) : cfg.tolerance);
+    const normLevel = (l) => String(l || "").replace(/,/g, ".").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+    function computeReference(cals, cfg) {
+      if (cfg.referenceMode === "fixed") {
+        const v = valid(cfg.fixedReference) && cfg.fixedReference > 0 ? cfg.fixedReference : null;
+        return { value: v, n: 0, values: [], rsd: null, excluded: [], mode: "fixed" };
+      }
+      const excl = new Set((cfg.excludeCalLevels || []).filter((x) => String(x).trim()).map(normLevel));
+      const used = [], skipped = [];
+      for (const [name, level, ratio] of cals) {
+        if (level && excl.has(normLevel(level))) skipped.push(`${name} (seviye hariç: ${level})`);
+        else if (ratio === null || !isFinite(ratio) || ratio < 0) skipped.push(`${name} (oran yok / integrasyon başarısız)`);
+        else used.push(ratio);
+      }
+      if (!used.length) return { value: null, n: 0, values: [], rsd: null, excluded: skipped, mode: "calibrator_mean" };
+      const mean = used.reduce((a, b) => a + b, 0) / used.length;
+      let rsd = null;
+      if (used.length > 1 && mean > 0) rsd = 100 * Math.sqrt(used.reduce((a, b) => a + (b - mean) ** 2, 0) / (used.length - 1)) / mean;
+      return { value: mean, n: used.length, values: used, rsd, excluded: skipped, mode: "calibrator_mean" };
+    }
+    function judge(ratio, ref, cfg) {
+      if (ratio === null) return { decision: "NA", ratio: null, reference: ref, low: null, high: null, deviation: null, tolerance: null, reason: "oran hesaplanamadı" };
+      if (ref === null || ref <= 0) return { decision: "NA", ratio, reference: null, low: null, high: null, deviation: null, tolerance: null, reason: "referans oran yok" };
+      const tol = effTol(cfg, ref), low = ref * (1 - tol), high = ref * (1 + tol), dev = 100 * (ratio - ref) / ref;
+      const eps = 1e-9 * Math.max(1, ref);
+      return { decision: low - eps <= ratio && ratio <= high + eps ? "PASS" : "FAIL", ratio, reference: ref, low, high, deviation: dev, tolerance: tol, reason: "" };
+    }
+    function combine(ds, rule = "all") {
+      if (!ds.length) return "NA";
+      if (rule === "any") return ds.includes("PASS") ? "PASS" : ds.includes("FAIL") ? "FAIL" : "NA";
+      if (ds.includes("FAIL")) return "FAIL";
+      return ds.every((d) => d === "PASS") ? "PASS" : "NA";
+    }
+    return { computeRatio, tieredTolerance, computeReference, judge, combine, normLevel };
+  })();
+
+  const SAMPLE_TYPES = { cal: "Kalibratör", qc: "QC", sample: "Numune", blank: "Blank", zero: "Sıfır kalibratör" };
+  function guessSampleType(name) {
+    const n = name.toLowerCase();
+    if (/blank|bo[sş](\b|_)|matriks bo/.test(n)) return "blank";
+    if (/zero|s[iı]f[iı]r|\b0 ?ppb/.test(n)) return "zero";
+    if (/\bqc/.test(n)) return "qc";
+    if (/kal[ib]|kalib|\bcal|std|standart/.test(n)) return "cal";
+    return "sample";
+  }
+  function guessLevel(name) {
+    const m = /(\d+(?:[.,]\d+)?)\s*(ppb|ppt|ng\/ml|µg\/l|ug\/l)/i.exec(name);
+    return m ? `${m[1].replace(",", ".")} ${m[2].toLowerCase()}` : "";
+  }
+  function ratioConfig(a, s) {
+    const tol = a.ratioTol !== null ? a.ratioTol : s.ratio_tolerance_pct;
+    return { ratioBasis: a.ratioBasis || s.ratio_basis, referenceMode: a.ratioRefMode || s.ratio_reference_mode,
+      fixedReference: a.expectedRatio, excludeCalLevels: (a.excludeCalLevels || []).slice(),
+      toleranceMode: a.ratioTolMode || s.ratio_tolerance_mode, tolerance: tol / 100, qualifierRule: s.qualifier_rule };
+  }
+  const ION_CODES = ["ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL"];
+  const usableForRef = (r) => !r.markedAbsent && r.quant && r.qual && !r.flags.some((f) => f.level === ERROR) &&
+    !r.flags.some((f) => f.code === "QUAL_NOT_FOUND" || f.code === "NO_QUAL_TRACE");
+  function applyIonRatio(samples, s) {
+    const refs = {};
+    if (!samples.length) return refs;
+    for (const a of samples[0].results.map((r) => r.analyte)) {
+      const rs = samples.map((sr) => [sr, sr.results.find((r) => r.analyte.name === a.name)]);
+      const cfg = ratioConfig(a, s);
+      for (const [, r] of rs) { if (!r) continue; r.ratioBasis = cfg.ratioBasis; r.flags = r.flags.filter((f) => !ION_CODES.includes(f.code)); r.ion = null; r.ionRef = null; }
+      if (a.qualQ1 === null) continue;
+      const cals = rs.filter(([sr, r]) => r && sr.sampleType === "cal").map(([sr, r]) => [sr.file.sampleName, sr.calLevel, usableForRef(r) ? ratio(r) : null]);
+      const ref = IR.computeReference(cals, cfg);
+      refs[a.name] = ref;
+      for (const [sr, r] of rs) {
+        if (!r) continue;
+        r.ionRef = ref; r.ion = IR.judge(ratio(r), ref.value, cfg);
+        const found = r.quant && !r.markedAbsent && !r.flags.some((f) => f.level === ERROR);
+        if (!found) continue;
+        const j = r.ion;
+        if (j.decision === "FAIL")
+          r.flags.push({ level: WARN, code: "ION_RATIO_FAIL", message: `İyon oranı uyumsuz, doğrulanamadı: %${j.ratio.toFixed(1)} (referans %${j.reference.toFixed(1)}, aralık %${j.low.toFixed(1)}–%${j.high.toFixed(1)}, sapma ${sgn(j.deviation, 0)}%).` });
+        else if (j.decision === "NA" && j.ratio !== null && ref.value === null)
+          r.flags.push({ level: WARN, code: "ION_RATIO_NO_REF", message: `Referans iyon oranı hesaplanamadı (${cfg.referenceMode === "fixed" ? "sabit referans oran metotta girilmemiş" : "seride geçerli kalibratör yok"}); karar NA.` });
+        if (ref.rsd !== null && ref.rsd > s.ratio_rsd_warn_pct)
+          r.flags.push({ level: sr.sampleType === "cal" ? WARN : INFO, code: "ION_RATIO_RSD", message: `Kalibratör oranlarının RSD'si %${Math.round(ref.rsd)} (> %${s.ratio_rsd_warn_pct}).` });
+      }
+    }
+    return refs;
+  }
+  function refreshBatch(samples, s) {
+    samples.forEach(linkIstd);
+    batchIstdCheck(samples, s);
+    return applyIonRatio(samples, s);
+  }
   const api = {
     parseNumber, readLabSolutions, findMrm, transitionOf, integrate, detectPeak, estimateNoise,
     loadMethod, methodToCsv, isIstd, quantLabel, qualLabel, DEFAULT_SETTINGS, ratio, response, isManual,
     status, evaluateSample, evaluateAnalyte, updateFlags, setQuantBounds, setQualBounds, reintegrateAuto,
-    linkIstd, batchIstdCheck, median, interp,
+    linkIstd, batchIstdCheck, median, interp, IR, SAMPLE_TYPES, guessSampleType, guessLevel, ratioConfig,
+    applyIonRatio, refreshBatch, ionDecision,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LCMSCore = api;

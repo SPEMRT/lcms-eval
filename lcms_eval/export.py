@@ -11,7 +11,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from . import __version__
-from .evaluate import AnalyteResult, SampleResult, Settings
+from .evaluate import SAMPLE_TYPES, AnalyteResult, SampleResult, Settings
 from .method import Method
 
 STATUS_FILL = {
@@ -19,10 +19,11 @@ STATUS_FILL = {
     "Kontrol et": "FFF4D6", "Pik bulunamadı": "FDE2E1", "Pik yok (analist)": "EEEEEE",
 }
 
-COLUMNS = ["Numune", "Dosya", "Analit", "Tip", "Quant geçiş", "Qual geçiş", "Beklenen RT",
-           "RT", "Başlangıç", "Bitiş", "Quant alan", "Quant yükseklik", "S/N",
-           "Qual RT", "Qual başlangıç", "Qual bitiş", "Qual alan", "İyon oranı %",
-           "Beklenen oran %", "Oran toleransı ±% (bağıl)", "ISTD", "ISTD alan", "Alan/ISTD",
+COLUMNS = ["Numune", "Numune tipi", "Kal. seviyesi", "Dosya", "Analit", "Tip", "Quant geçiş", "Qualifier",
+           "Beklenen RT", "RT", "Başlangıç", "Bitiş", "Quant alan", "Quant yükseklik", "S/N",
+           "Qual RT", "Qual başlangıç", "Qual bitiş", "Qual alan", "Qual yükseklik",
+           "Oran bazı", "İyon oranı %", "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)",
+           "İyon oranı kararı", "ISTD", "ISTD alan", "Alan/ISTD",
            "Entegrasyon", "Durum", "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"]
 
 
@@ -42,12 +43,16 @@ def result_row(sr: SampleResult, r: AnalyteResult) -> list:
         except (KeyError, ValueError, TypeError):
             return None
 
+    j = r.ion if a.qual_q1 is not None else None
     return [
-        sr.sample.sample_name, sr.sample.path.name, a.name, a.type, a.quant_label, a.qual_label,
+        sr.sample.sample_name, SAMPLE_TYPES.get(sr.sample_type, sr.sample_type), sr.cal_level,
+        sr.sample.path.name, a.name, a.type, a.quant_label, a.qual_label,
         a.expected_rt, _r(qq and qq.rt), _r(qq and qq.start), _r(qq and qq.end),
         _r(qq and qq.area, 0), _r(qq and qq.height, 0), _r(qq and qq.sn, 1),
-        _r(ll and ll.rt), _r(ll and ll.start), _r(ll and ll.end), _r(ll and ll.area, 0),
-        None if absent else _r(r.ratio, 1), a.expected_ratio, a.ratio_tol, a.istd,
+        _r(ll and ll.rt), _r(ll and ll.start), _r(ll and ll.end), _r(ll and ll.area, 0), _r(ll and ll.height, 0),
+        r.ratio_basis if a.qual_q1 is not None else None,
+        None if absent else _r(r.ratio, 1), _r(j and j.reference, 1), _r(j and j.low, 1), _r(j and j.high, 1),
+        _r(j and j.deviation, 1), r.ion_decision or None, a.istd,
         _r(r.istd_area, 0), None if absent else _r(r.response, 5),
         "Manuel" if r.manual else "Otomatik", r.status,
         " | ".join(f.message for f in r.flags if f.level != "bilgi"),
@@ -111,12 +116,31 @@ def export_excel(samples: list[SampleResult], method: Method, settings: Settings
                     wsm.cell(wsm.max_row, j).fill = PatternFill("solid", fgColor=fill)
         _autosize(wsm)
 
+    wsr = wb.create_sheet("İyon oranı referansları")
+    _header(wsr, ["Analit", "Qualifier", "Referans modu", "Oran bazı", "Referans %", "n kalibratör",
+                  "Kalibratör oranları %", "RSD %", "Tolerans modu", "Tolerans ±% (göreli)", "Hariç seviyeler",
+                  "Dışarıda kalanlar"])
+    if samples:
+        from .evaluate import ratio_config
+        for r0 in samples[0].results:
+            a = r0.analyte
+            if a.qual_q1 is None:
+                continue
+            ref, cfg = r0.ion_ref, ratio_config(a, settings)
+            wsr.append([a.name, a.qual_label, cfg.reference_mode, cfg.ratio_basis, _r(ref and ref.value, 1),
+                        ref.n if ref else 0, ", ".join(f"{v:.1f}" for v in ref.values) if ref else "",
+                        _r(ref and ref.rsd, 1), cfg.tolerance_mode,
+                        "kademeli" if cfg.tolerance_mode == "tiered" else round(cfg.tolerance * 100, 1),
+                        "|".join(cfg.exclude_cal_levels), "; ".join(ref.excluded) if ref else ""])
+    _autosize(wsr)
+
     ws3 = wb.create_sheet("Ayarlar")
     ws3.append(["Program", f"LCMS Eval {__version__}"])
     ws3.append(["Tarih", dt.datetime.now().strftime("%Y-%m-%d %H:%M")])
     ws3.append(["Metot dosyası", str(method.path) if method.path else ""])
     ws3.append(["Alan birimi", "intensity x saniye (LabSolutions uyumlu, doğrusal baseline)"])
-    ws3.append(["İyon oranı", "Qual alan / Quant alan x 100"])
+    ws3.append(["İyon oranı", "Qual / Quant x 100; referans = serideki kalibratörlerin ortalaması (veya sabit); "
+                              "göreli tolerans; karar PASS / FAIL / NA"])
     for k, v in asdict(settings).items():
         ws3.append([k, v])
     ws3.append([])

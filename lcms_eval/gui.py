@@ -12,13 +12,13 @@ from PySide6.QtGui import QAction, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QListWidget,
-    QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QSplitter, QTableWidget,
+    QLineEdit, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QSplitter, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from . import __version__
 from .evaluate import (
-    AnalyteResult, SampleResult, Settings, batch_istd_check, evaluate_sample, link_istd,
+    SAMPLE_TYPES, AnalyteResult, SampleResult, Settings, evaluate_sample, refresh_batch,
     reintegrate_auto, set_qual_bounds, set_quant_bounds, update_flags,
 )
 from .export import STATUS_FILL, export_csv, export_excel
@@ -30,7 +30,14 @@ QUAL_COLOR = "#e07b00"
 APP_DIR = Path(__file__).resolve().parent.parent
 
 RESULT_COLS = ["Analit", "Tip", "Bekl. RT", "RT", "ΔRT", "Quant alan", "Qual alan",
-               "İyon oranı %", "Bekl. oran %", "S/N", "Alan/ISTD", "Ent.", "Durum", "Uyarılar"]
+               "İyon oranı %", "Ref. oran %", "Oran kararı", "S/N", "Alan/ISTD", "Ent.", "Durum", "Uyarılar"]
+
+CHOICES = {
+    "ratio_tolerance_mode": [("fixed", "Sabit (göreli ±%)"), ("tiered", "Kademeli (2002/657/EC)")],
+    "ratio_basis": [("area", "Alan"), ("height", "Yükseklik")],
+    "ratio_reference_mode": [("calibrator_mean", "Serideki kalibratör ortalaması"), ("fixed", "Sabit (metottaki değer)")],
+    "qualifier_rule": [("all", "Tüm qualifier'lar PASS"), ("any", "En az biri PASS")],
+}
 
 
 def fmt_int(v):
@@ -55,6 +62,12 @@ class SettingsDialog(QDialog):
         "istd_dev_pct": "ISTD alan sapması eşiği (%)",
         "ls_area_dev_pct": "LabSolutions alan farkı eşiği (%)",
         "qual_same_bounds": "Qual'ı quant sınırlarıyla entegre et",
+        "ratio_tolerance_pct": "İyon oranı toleransı (göreli ±%)",
+        "ratio_tolerance_mode": "Tolerans modu",
+        "ratio_basis": "İyon oranı bazı",
+        "ratio_reference_mode": "Referans oran",
+        "ratio_rsd_warn_pct": "Kalibratör oran RSD uyarı eşiği (%)",
+        "qualifier_rule": "Birden fazla qualifier kuralı",
     }
 
     def __init__(self, settings: Settings, parent=None):
@@ -67,6 +80,11 @@ class SettingsDialog(QDialog):
             if isinstance(v, bool):
                 w = QCheckBox()
                 w.setChecked(v)
+            elif f.name in CHOICES:
+                w = QComboBox()
+                for key, label in CHOICES[f.name]:
+                    w.addItem(label, key)
+                w.setCurrentIndex(max(0, w.findData(v)))
             else:
                 w = QDoubleSpinBox()
                 w.setDecimals(3)
@@ -83,7 +101,12 @@ class SettingsDialog(QDialog):
     def values(self) -> Settings:
         kw = {}
         for name, w in self.widgets.items():
-            kw[name] = w.isChecked() if isinstance(w, QCheckBox) else w.value()
+            if isinstance(w, QCheckBox):
+                kw[name] = w.isChecked()
+            elif isinstance(w, QComboBox):
+                kw[name] = w.currentData()
+            else:
+                kw[name] = w.value()
         return Settings(**kw)
 
 
@@ -129,6 +152,17 @@ class MainWindow(QMainWindow):
         self.sample_list = QListWidget()
         self.sample_list.currentRowChanged.connect(self.select_sample)
         lv.addWidget(self.sample_list)
+        sform = QFormLayout()
+        self.type_combo = QComboBox()
+        for key, label in SAMPLE_TYPES.items():
+            self.type_combo.addItem(label, key)
+        self.type_combo.currentIndexChanged.connect(self.sample_meta_changed)
+        self.level_edit = QLineEdit()
+        self.level_edit.setPlaceholderText("ör. 0.05 ppb")
+        self.level_edit.editingFinished.connect(self.sample_meta_changed)
+        sform.addRow("Numune tipi:", self.type_combo)
+        sform.addRow("Kal. seviyesi:", self.level_edit)
+        lv.addLayout(sform)
         review.addWidget(left)
 
         right = QSplitter(Qt.Vertical)
@@ -229,8 +263,8 @@ class MainWindow(QMainWindow):
         if m.warnings:
             QMessageBox.warning(self, "Metot uyarıları", "\n".join(m.warnings))
         if self.samples:
-            self.samples = [evaluate_sample(sr.sample, m, self.settings) for sr in self.samples]
-            batch_istd_check(self.samples, self.settings)
+            self.samples = [self._reevaluate(sr) for sr in self.samples]
+            refresh_batch(self.samples, self.settings)
             self.refresh_all()
 
     def open_method(self):
@@ -274,7 +308,7 @@ class MainWindow(QMainWindow):
                 if not f.mrm_traces():
                     continue
                 self.samples.append(evaluate_sample(f, self.method, self.settings))
-            batch_istd_check(self.samples, self.settings)
+            refresh_batch(self.samples, self.settings)
         finally:
             QApplication.restoreOverrideCursor()
         self.refresh_all()
@@ -298,13 +332,35 @@ class MainWindow(QMainWindow):
 
     def _sample_text(self, sr):
         n = sum(r.status in ("Kontrol et", "Pik bulunamadı") for r in sr.results if not r.analyte.is_istd)
-        return f"{sr.sample.sample_name}   [{n} kontrol]" if n else sr.sample.sample_name
+        t = SAMPLE_TYPES.get(sr.sample_type, sr.sample_type)
+        name = f"[{t}{' ' + sr.cal_level if sr.sample_type == 'cal' and sr.cal_level else ''}] {sr.sample.sample_name}"
+        return f"{name}   [{n} kontrol]" if n else name
 
     def select_sample(self, row):
         if row < 0 or row >= len(self.samples):
             return
         self.cur_sample = self.samples[row]
+        self.type_combo.blockSignals(True)
+        self.type_combo.setCurrentIndex(max(0, self.type_combo.findData(self.cur_sample.sample_type)))
+        self.type_combo.blockSignals(False)
+        self.level_edit.setText(self.cur_sample.cal_level)
         self.fill_table()
+
+    def _reevaluate(self, sr):
+        new = evaluate_sample(sr.sample, self.method, self.settings)
+        new.sample_type, new.cal_level = sr.sample_type, sr.cal_level
+        return new
+
+    def sample_meta_changed(self):
+        if self.cur_sample is None:
+            return
+        self.cur_sample.sample_type = self.type_combo.currentData()
+        self.cur_sample.cal_level = self.level_edit.text().strip()
+        refresh_batch(self.samples, self.settings)
+        self.fill_table()
+        self.fill_matrix()
+        for i, sr in enumerate(self.samples):
+            self.sample_list.item(i).setText(self._sample_text(sr))
 
     def _visible_results(self):
         if self.cur_sample is None:
@@ -334,14 +390,15 @@ class MainWindow(QMainWindow):
         drt = (q.rt - a.expected_rt) if (q and a.expected_rt is not None) else None
         vals = [a.name, a.type, fmt(a.expected_rt), fmt(q and q.rt), fmt(drt),
                 fmt_int(q and q.area), fmt_int(None if absent or l is None else l.area),
-                fmt(None if absent else r.ratio, 1), fmt(a.expected_ratio, 1), fmt(q and q.sn, 0),
+                fmt(None if absent else r.ratio, 1), fmt(r.ion.reference if r.ion else None, 1),
+                r.ion_decision, fmt(q and q.sn, 0),
                 fmt(None if absent else r.response, 4), "M" if r.manual else "",
                 r.status, "; ".join(f.message for f in r.flags if f.level != "bilgi")]
         color = QColor("#" + STATUS_FILL.get(r.status, "FFFFFF"))
         for j, v in enumerate(vals):
             it = QTableWidgetItem(v)
             it.setBackground(color)
-            if 2 <= j <= 11:
+            if 2 <= j <= 12 and j != 9:
                 it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             self.table.setItem(i, j, it)
 
@@ -485,10 +542,15 @@ class MainWindow(QMainWindow):
         parts = [line("Quant", QUANT_COLOR, r.quant)]
         if r.qual_trace is not None:
             parts.append(line("Qual", QUAL_COLOR, r.qual))
-            exp = (f" (beklenen %{r.analyte.expected_ratio:g} ±%{r.analyte.ratio_tol:g})"
-                   if r.analyte.expected_ratio is not None and r.analyte.ratio_tol is not None
-                   else " (beklenen oran tanımlı değil)")
-            parts.append(f"<b>İyon oranı:</b> {fmt(None if r.marked_absent else r.ratio, 1)} %{exp}")
+            j = r.ion
+            if j and j.reference is not None and j.low is not None:
+                exp = (f" — referans %{j.reference:.1f} (n={r.ion_ref.n if r.ion_ref else 0}), aralık "
+                       f"%{j.low:.1f}–%{j.high:.1f}, sapma {j.deviation:+.0f}% → <b>{j.decision}</b>")
+            elif j and j.reference is not None:
+                exp = f" — referans %{j.reference:.1f} → <b>NA</b>"
+            else:
+                exp = " — referans yok (seride geçerli kalibratör yok) → <b>NA</b>"
+            parts.append(f"<b>İyon oranı ({r.ratio_basis}):</b> {fmt(None if r.marked_absent else r.ratio, 1)} %{exp}")
         if r.ls_ref:
             ls = r.ls_ref
             parts.append(f"<b style='color:#7b2cbf'>LabSolutions:</b> RT {ls.get('R. Time')} | "
@@ -503,8 +565,8 @@ class MainWindow(QMainWindow):
     # -------------------------------------------------------- etkileşimler
     def _after_edit(self, redraw=True):
         if self.cur_sample:
-            link_istd(self.cur_sample)
-            if self.cur and self.cur.analyte.is_istd:
+            refresh_batch(self.samples, self.settings)
+            if self.cur and (self.cur.analyte.is_istd or self.cur_sample.sample_type == "cal"):
                 self.fill_table()
         self._refresh_current_row()
         if redraw:
@@ -571,8 +633,8 @@ class MainWindow(QMainWindow):
                                 "Tüm numunelerde otomatik entegrasyon yeniden yapılacak; manuel düzeltmeler "
                                 "ve onaylar silinecek. Devam edilsin mi?") != QMessageBox.Yes:
             return
-        self.samples = [evaluate_sample(sr.sample, self.method, self.settings) for sr in self.samples]
-        batch_istd_check(self.samples, self.settings)
+        self.samples = [self._reevaluate(sr) for sr in self.samples]
+        refresh_batch(self.samples, self.settings)
         self.cur = None
         self.refresh_all()
 
@@ -583,8 +645,7 @@ class MainWindow(QMainWindow):
             for sr in self.samples:
                 for r in sr.results:
                     update_flags(r, self.settings)
-                link_istd(sr)
-            batch_istd_check(self.samples, self.settings)
+            refresh_batch(self.samples, self.settings)
             self.refresh_all()
             self.statusBar().showMessage("Ayarlar uygulandı; uyarılar güncellendi. Pik arama ayarlarının "
                                          "etkisi için 'Tümünü yeniden entegre et'.", 8000)

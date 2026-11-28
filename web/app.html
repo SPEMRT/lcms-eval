@@ -45,6 +45,19 @@ nav.tabs button { border: none; border-bottom: 2px solid transparent; border-rad
 nav.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--quant); font-weight: 500; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .review { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
+.side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sample-meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.sample-meta select, .sample-meta input, .settings select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--fg); }
+.sample-meta .note { margin: 4px 0 0; font-style: normal; }
+.type-chip { display: inline-block; font-size: 10.5px; font-weight: 500; letter-spacing: .03em; border-radius: 4px; padding: 0 5px; margin-right: 4px; border: 1px solid var(--line); color: var(--muted); }
+.type-cal { color: var(--appr-fg); border-color: var(--appr-fg); }
+.type-blank, .type-zero { color: var(--abs-fg); }
+.type-qc { color: var(--ls); border-color: var(--ls); }
+.dec { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 500; border-radius: 4px; padding: 0 6px; }
+.dec-PASS { background: var(--ok-bg); color: var(--ok-fg); } .dec-FAIL { background: var(--err-bg); color: var(--err-fg); } .dec-NA { background: var(--abs-bg); color: var(--abs-fg); }
+.refs { margin-bottom: 4px; }
+.refs td.rsd-hi { color: var(--warn-fg); font-weight: 500; }
+.method-tbl input.lv { width: 120px; font-family: var(--sans); }
 .samples { padding: 8px; display: flex; flex-direction: column; gap: 2px; max-height: 78vh; overflow-y: auto; }
 .samples h3, .side-h { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 4px 6px 6px; font-weight: 500; }
 .sample { text-align: left; border: 1px solid transparent; background: none; border-radius: 6px; padding: 7px 8px; display: flex; flex-direction: column; gap: 2px; width: 100%; }
@@ -140,7 +153,17 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 
   <!-- İnceleme -->
   <section id="view-review" class="review">
-    <aside class="panel samples" id="sampleList" aria-label="Numuneler"></aside>
+    <aside class="side">
+      <div class="panel samples" id="sampleList" aria-label="Numuneler"></div>
+      <div class="panel sample-meta" id="sampleMeta" hidden>
+        <span class="side-h">Seçili numune</span>
+        <label for="sampleType">Numune tipi</label>
+        <select id="sampleType"></select>
+        <label for="calLevel">Kalibratör seviyesi</label>
+        <input id="calLevel" placeholder="ör. 0.05 ppb">
+        <p class="note">İyon oranı referansı, tipi <b>Kalibratör</b> olan numunelerin ortalamasından hesaplanır.</p>
+      </div>
+    </aside>
     <div class="main">
       <div class="panel chart-card">
         <div class="chart-head">
@@ -176,21 +199,23 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   <section id="view-batch" class="panel" hidden>
     <div class="tbl-tools">
       <label for="matrixMode">Gösterilen değer</label>
-      <select id="matrixMode"><option>Quant alan</option><option>İyon oranı %</option><option>RT</option><option>Alan/ISTD</option></select>
+      <select id="matrixMode"><option>Quant alan</option><option>İyon oranı %</option><option>RT</option><option>Alan/ISTD</option><option>Oran kararı</option></select>
       <span class="cnt">Hücreye tıklayınca o pik İnceleme'de açılır.</span>
     </div>
-    <div class="tbl-wrap" style="max-height: 74vh"><table class="matrix" id="matrix"></table></div>
+    <div class="tbl-wrap" style="max-height: 60vh"><table class="matrix" id="matrix"></table></div>
+    <div class="tbl-tools"><b>İyon oranı referansları</b><span class="cnt" id="refsNote"></span></div>
+    <div class="tbl-wrap refs" style="max-height: 60vh"><table id="refsTable"></table></div>
   </section>
 
   <!-- Metot -->
   <section id="view-method" class="panel" hidden>
     <div class="pad">
-      <p>Beklenen RT, toleranslar ve beklenen iyon oranları burada düzenlenebilir; değişiklikler uyarılara hemen yansır.
-        <b>Seri ort.</b> sütunu yüklü numunelerde ölçülen iyon oranının ortalaması ± SD'dir (yalnız öneri; kabul kriteri sizin kararınızdır).
-        Tolerans, beklenen orana göre bağıl yüzdedir (20 → ±%20).</p>
-      <div class="toolrow"><button id="methodDownload">Metodu CSV olarak indir</button>
-        <button id="ratioFromCal">Boş beklenen oranları seri ortalamasıyla doldur…</button></div>
-      <div id="ratioConfirm" class="warnbox" hidden></div>
+      <p>Beklenen RT, iç standart ve iyon oranı kuralları burada düzenlenir; değişiklikler hemen yansır.
+        <b>İyon oranı:</b> referans varsayılan olarak serideki <b>kalibratörlerin ortalamasıdır</b> (Referans = "sabit" seçilirse "Sabit ref. oran %" kullanılır).
+        Tolerans referansa göre <b>göreli</b> yüzdedir (30 → referansın ±%30'u); boş bırakılırsa Ayarlar'daki varsayılan kullanılır.
+        "Kademeli" mod 2002/657/EC tablosunu uygular (&gt;%50: ±20, %20–50: ±25, %10–20: ±30, ≤%10: ±50).
+        "Hariç kal. seviyeleri" referans ortalamasına katılmayacak seviyelerdir (birden fazlası için | ile ayırın).</p>
+      <div class="toolrow"><button id="methodDownload">Metodu CSV olarak indir</button></div>
     </div>
     <div class="tbl-wrap" style="max-height: 66vh"><table class="method-tbl" id="methodTable"></table></div>
   </section>
@@ -211,7 +236,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <p><b>2.</b> TXT dosyalarını <i>TXT yükle</i> ile seçin veya sayfaya sürükleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
       <p><b>3.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin.</p>
       <p><b>4.</b> <kbd>↑</kbd> <kbd>↓</kbd> analitler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer. Yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = onaylandı, gri = pik yok.</p>
-      <p><b>Hesap:</b> alan = başlangıç–bitiş arası doğrusal baseline üzerinde trapez integral, birim intensity × saniye (LabSolutions ile aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual alan / quant alan × 100.</p>
+      <p><b>Hesap:</b> alan = başlangıç–bitiş arası doğrusal baseline üzerinde trapez integral, birim intensity × saniye (LabSolutions ile aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi soldaki panelden değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
       <p class="disclaimer">Uyarılar yalnızca analist incelemesini yönlendirir; valide metot veya laboratuvar kararının yerine geçmez. Metot dosyası TASLAK ise geçişler ve beklenen değerler doğrulanmalıdır.</p>
     </div>
   </section>
@@ -230,6 +255,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   const fmtInt = (v) => (v === null || v === undefined || !isFinite(v) ? "" : Math.round(v).toLocaleString("tr-TR").replace(/\./g, " "));
   const fmt = (v, d = 3) => (v === null || v === undefined || !isFinite(v) ? "" : v.toFixed(d));
   const STATUS_CLASS = { "Uygun": "st-ok", "Onaylandı": "st-appr", "Onaylandı (uyarılı)": "st-appr", "Kontrol et": "st-warn", "Pik bulunamadı": "st-err", "Pik yok (analist)": "st-abs" };
+  const decPill = (r) => { const d = C.ionDecision(r); return d ? `<span class="dec dec-${d}">${d}</span>` : ""; };
   const needsReview = (r) => ["Kontrol et", "Pik bulunamadı"].includes(C.status(r));
 
   const state = { method: null, settings: Object.assign({}, C.DEFAULT_SETTINGS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: false, groupIstd: false, view: null, drag: null };
@@ -254,6 +280,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
+  function reevaluate(sr, m) {
+    const n = C.evaluateSample(sr.file, m, state.settings); n.sampleType = sr.sampleType; n.calLevel = sr.calLevel; return n;
+  }
   // -------------------------------------------------------------- metot
   function setMethod(m, label) {
     state.method = m;
@@ -261,8 +290,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     chip.innerHTML = "Metot: " + esc(m.name) + " · " + m.analytes.length + " analit" + (/TASLAK/i.test(m.name) ? " · <b>TASLAK, doğrulanmalı</b>" : "");
     chip.title = m.name;
     if (m.warnings.length) showWarn("Metot uyarıları:\n" + m.warnings.join("\n"));
-    state.samples = state.samples.map((sr) => C.evaluateSample(sr.file, m, state.settings));
-    C.batchIstdCheck(state.samples, state.settings);
+    state.samples = state.samples.map((sr) => reevaluate(sr, m));
+    C.refreshBatch(state.samples, state.settings);
     state.cur = null;
     renderAll();
   }
@@ -290,7 +319,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         state.samples.push(C.evaluateSample(file, state.method, state.settings));
       } catch (e) { problems.push(f.name + ": okunamadı (" + e.message + ")"); }
     }
-    C.batchIstdCheck(state.samples, state.settings);
+    C.refreshBatch(state.samples, state.settings);
     showWarn(problems.length ? "Dosya uyarıları:\n" + problems.join("\n\n") : "");
     if (state.si < 0 && state.samples.length) state.si = 0;
     renderAll();
@@ -328,7 +357,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   function showTab(name) {
     document.querySelectorAll("nav.tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
     ["review", "batch", "method", "settings", "help"].forEach((v) => ($("view-" + v).hidden = v !== name));
-    if (name === "batch") renderMatrix();
+    if (name === "batch") { renderMatrix(); renderRefs(); }
     if (name === "method") renderMethod();
     if (name === "review") drawChart();
   }
@@ -349,10 +378,24 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 
   function renderAll() {
     $("exportBtn").disabled = !state.samples.length;
-    renderSamples(); renderTable(); renderMatrix();
+    renderSamples(); renderTable(); renderMatrix(); renderRefs();
     if (!$("view-method").hidden) renderMethod();
   }
+  $("sampleType").innerHTML = Object.entries(C.SAMPLE_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  function renderSampleMeta() {
+    const sr = curSample(); $("sampleMeta").hidden = !sr; if (!sr) return;
+    $("sampleType").value = sr.sampleType; $("calLevel").value = sr.calLevel;
+  }
+  function sampleMetaChanged() {
+    const sr = curSample(); if (!sr) return;
+    sr.sampleType = $("sampleType").value; sr.calLevel = $("calLevel").value.trim();
+    C.refreshBatch(state.samples, state.settings); renderSamples(); renderTable(); renderMatrix(); renderRefs();
+    if (!$("view-method").hidden) renderMethod();
+  }
+  $("sampleType").addEventListener("change", sampleMetaChanged);
+  $("calLevel").addEventListener("change", sampleMetaChanged);
   function renderSamples() {
+    renderSampleMeta();
     const box = $("sampleList");
     box.innerHTML = "<h3>Numuneler</h3>";
     if (!state.samples.length) {
@@ -364,7 +407,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       const w = tg.filter((r) => C.status(r) === "Kontrol et").length, e = tg.filter((r) => C.status(r) === "Pik bulunamadı").length;
       const b = document.createElement("button");
       b.className = "sample"; b.setAttribute("aria-current", String(i === state.si));
-      b.innerHTML = `<span class="nm">${esc(sr.file.sampleName)}</span><span class="ct">${tg.length} analit` +
+      b.innerHTML = `<span class="nm"><span class="type-chip type-${sr.sampleType}">${esc(C.SAMPLE_TYPES[sr.sampleType] || sr.sampleType)}${sr.sampleType === "cal" && sr.calLevel ? " " + esc(sr.calLevel) : ""}</span>${esc(sr.file.sampleName)}</span><span class="ct">${tg.length} analit` +
         (w ? ` · <span class="w">${w} kontrol</span>` : "") + (e ? ` · <span class="e">${e} pik yok</span>` : "") + (sr.file.isExample ? " · örnek" : "") + "</span>";
       b.addEventListener("click", () => { state.si = i; renderSamples(); renderTable(); });
       box.appendChild(b);
@@ -372,13 +415,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   }
 
   const COLS = [["Analit"], ["Tip"], ["Bekl. RT", "n"], ["RT", "n"], ["ΔRT", "n"], ["Quant alan", "n"], ["Qual alan", "n"], ["İyon oranı %", "n"],
-    ["Bekl. oran %", "n"], ["S/N", "n"], ["İç standart"], ["Alan/ISTD", "n"], ["Ent."], ["Durum"], ["Uyarılar"]];
+    ["Ref. oran %", "n"], ["Oran kararı"], ["S/N", "n"], ["İç standart"], ["Alan/ISTD", "n"], ["Ent."], ["Durum"], ["Uyarılar"]];
   function rowCells(r) {
     const a = r.analyte, abs = r.markedAbsent, q = abs ? null : r.quant, l = abs ? null : r.qual;
     const drt = q && a.expectedRt !== null ? q.rt - a.expectedRt : null;
     const st = C.status(r);
     return [esc(a.name), esc(a.type), fmt(a.expectedRt), fmt(q && q.rt), drt === null ? "" : (drt >= 0 ? "+" : "") + drt.toFixed(3),
-      fmtInt(q && q.area), fmtInt(l && l.area), fmt(abs ? null : C.ratio(r), 1), fmt(a.expectedRatio, 1), fmt(q && q.sn, 0),
+      fmtInt(q && q.area), fmtInt(l && l.area), fmt(abs ? null : C.ratio(r), 1), fmt(r.ion ? r.ion.reference : null, 1), decPill(r), fmt(q && q.sn, 0),
       C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : esc(a.istd), fmt(abs ? null : C.response(r), 4), C.isManual(r) ? "M" : "", `<span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>`,
       esc(r.flags.filter((f) => f.level !== "bilgi").map((f) => f.message).join(" · "))];
   }
@@ -522,8 +565,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     let h = `<div class="ro q"><span class="t">Quantifier ${esc(C.quantLabel(a))}</span>${pk(r.quant)}</div>`;
     if (a.qualQ1 !== null) {
       h += `<div class="ro l"><span class="t">Qualifier ${esc(C.qualLabel(a))}</span>${r.qualTrace ? pk(r.qual) : '<span class="v">geçiş dosyada yok</span>'}</div>`;
-      const exp = a.expectedRatio !== null && a.ratioTol !== null ? `beklenen %${a.expectedRatio} ±%${a.ratioTol} (bağıl)` : "beklenen oran tanımlı değil";
-      h += `<div class="ro"><span class="t">İyon oranı (qual/quant)</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span><span class="v">${exp}</span></div>`;
+      const j = r.ion, ref = r.ionRef;
+      let exp;
+      if (j && j.low !== null) exp = `referans %${j.reference.toFixed(1)}${ref && ref.mode === "fixed" ? " (sabit)" : ` (n=${ref ? ref.n : 0} kal.)`} · aralık %${j.low.toFixed(1)}–%${j.high.toFixed(1)} (±%${Math.round(j.tolerance * 100)}) · sapma ${j.deviation >= 0 ? "+" : ""}${j.deviation.toFixed(0)}%`;
+      else exp = ref && ref.value !== null ? `referans %${ref.value.toFixed(1)} · oran hesaplanamadı` : (ref && ref.mode === "fixed" ? "sabit referans girilmemiş" : "referans yok: seride kalibratör yok");
+      h += `<div class="ro"><span class="t">İyon oranı (qual/quant, ${r.ratioBasis === "height" ? "yükseklik" : "alan"}) ${decPill(r)}</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span><span class="v">${exp}</span></div>`;
     }
     if (!C.isIstd(a)) {
       const ir = r.istdResult;
@@ -598,9 +644,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 
   function afterEdit(full) {
     const sr = curSample(); if (!sr) return;
-    C.linkIstd(sr);
-    if (C.isIstd(state.cur.analyte)) { C.batchIstdCheck(state.samples, state.settings); renderTable(); } else { refreshCurrentRow(); drawChart(); }
-    if (full) { renderMatrix(); if (!$("view-method").hidden) renderMethod(); }
+    C.refreshBatch(state.samples, state.settings);
+    if (C.isIstd(state.cur.analyte) || sr.sampleType === "cal") { if (full || !state.drag) renderTable(); else { refreshCurrentRow(); drawChart(); } }
+    else { refreshCurrentRow(); drawChart(); }
+    if (full) { renderMatrix(); renderRefs(); if (!$("view-method").hidden) renderMethod(); }
   }
   $("btnAuto").addEventListener("click", () => { if (state.cur) { C.reintegrateAuto(state.cur, state.settings); afterEdit(true); drawChart(true); } });
   $("btnQualQuant").addEventListener("click", () => { const r = state.cur; if (r && r.quant && r.qualTrace) { C.setQualBounds(r, r.quant.start, r.quant.end, state.settings); afterEdit(true); } });
@@ -632,10 +679,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     const mode = $("matrixMode").value, names = state.method.analytes.map((a) => a.name);
     let h = '<thead><tr><th class="rowh">Numune</th>' + names.map((n) => `<th class="n">${esc(n)}</th>`).join("") + "</tr></thead><tbody>";
     state.samples.forEach((sr, i) => {
-      h += `<tr><td class="rowh">${esc(sr.file.sampleName)}</td>`;
+      h += `<tr><td class="rowh"><span class="type-chip type-${sr.sampleType}">${esc(C.SAMPLE_TYPES[sr.sampleType])}</span>${esc(sr.file.sampleName)}</td>`;
       sr.results.forEach((r, j) => {
         const q = r.markedAbsent ? null : r.quant;
-        const v = mode === "Quant alan" ? fmtInt(q && q.area) : mode === "RT" ? fmt(q && q.rt) : mode === "İyon oranı %" ? fmt(r.markedAbsent ? null : C.ratio(r), 1) : fmt(r.markedAbsent ? null : C.response(r), 4);
+        const v = mode === "Quant alan" ? fmtInt(q && q.area) : mode === "RT" ? fmt(q && q.rt) : mode === "İyon oranı %" ? fmt(r.markedAbsent ? null : C.ratio(r), 1) : mode === "Oran kararı" ? decPill(r) : fmt(r.markedAbsent ? null : C.response(r), 4);
         const st = C.status(r);
         h += `<td class="cell ${STATUS_CLASS[st]}" data-s="${i}" data-a="${j}" title="${esc(st + (r.flags.length ? ": " + r.flags.map((f) => f.message).join(" · ") : ""))}">${v}</td>`;
       });
@@ -650,60 +697,68 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     showTab("review"); renderSamples(); state.cur = r; renderTable(); selectResult(r, true);
   });
   $("matrixMode").addEventListener("change", renderMatrix);
+  function renderRefs() {
+    const t = $("refsTable"); if (!t || $("view-batch").hidden) return;
+    if (!state.samples.length || !state.method) { t.innerHTML = ""; $("refsNote").textContent = ""; return; }
+    const ncal = state.samples.filter((sr) => sr.sampleType === "cal").length;
+    $("refsNote").textContent = `${ncal} kalibratör · RSD > %${state.settings.ratio_rsd_warn_pct} sarı`;
+    let h = "<thead><tr><th>Analit</th><th>Qualifier</th><th>Referans modu</th><th class='n'>Referans %</th><th class='n'>n</th><th>Kalibratör oranları %</th><th class='n'>RSD %</th><th>Tolerans</th><th class='n'>Aralık %</th><th>Dışarıda kalan</th></tr></thead><tbody>";
+    for (const r0 of state.samples[0].results) {
+      const a = r0.analyte; if (a.qualQ1 === null) continue;
+      const ref = r0.ionRef, cfg = C.ratioConfig(a, state.settings);
+      const tol = ref && ref.value !== null ? (cfg.toleranceMode === "tiered" ? C.IR.tieredTolerance(ref.value) : cfg.tolerance) : null;
+      h += `<tr><td>${esc(a.name)}</td><td class="n">${esc(C.qualLabel(a))}</td><td>${cfg.referenceMode === "fixed" ? "sabit" : "kalibratör ort."}</td>` +
+        `<td class="n">${fmt(ref && ref.value, 1)}</td><td class="n">${ref ? ref.n : 0}</td><td class="n">${ref ? ref.values.map((v) => v.toFixed(1)).join(", ") : ""}</td>` +
+        `<td class="n ${ref && ref.rsd !== null && ref.rsd > state.settings.ratio_rsd_warn_pct ? "rsd-hi" : ""}">${fmt(ref && ref.rsd, 0)}</td>` +
+        `<td>${cfg.toleranceMode === "tiered" ? "kademeli" : "sabit"} ±%${tol !== null ? Math.round(tol * 100) : Math.round(cfg.tolerance * 100)}</td>` +
+        `<td class="n">${tol !== null ? (ref.value * (1 - tol)).toFixed(1) + "–" + (ref.value * (1 + tol)).toFixed(1) : ""}</td>` +
+        `<td class="fl">${esc(ref ? ref.excluded.join("; ") : "")}</td></tr>`;
+    }
+    t.innerHTML = h + "</tbody>";
+  }
 
   // ---------------------------------------------------------------- metot
-  const MFIELDS = [["expectedRt", "Bekl. RT"], ["rtTol", "RT tol. ±"], ["expectedRatio", "Bekl. oran %"], ["ratioTol", "Oran tol. ±%"]];
-  function seriesRatio(name) {
-    const vals = [];
-    state.samples.forEach((sr) => { const r = sr.results.find((x) => x.analyte.name === name); const v = r && !r.markedAbsent ? C.ratio(r) : null; if (v !== null && C.status(r) !== "Pik bulunamadı") vals.push(v); });
-    if (!vals.length) return null;
-    const m = vals.reduce((a, b) => a + b, 0) / vals.length;
-    const sd = vals.length > 1 ? Math.sqrt(vals.reduce((a, b) => a + (b - m) ** 2, 0) / (vals.length - 1)) : null;
-    return { m, sd, n: vals.length };
-  }
+  const MFIELDS = [["expectedRt", "Bekl. RT"], ["rtTol", "RT tol. ±"], ["expectedRatio", "Sabit ref. oran %"], ["ratioTol", "Oran tol. ±%"]];
+  const MSELECTS = [["ratioRefMode", "Referans", [["", "varsayılan"], ["calibrator_mean", "kalibratör ort."], ["fixed", "sabit"]]],
+    ["ratioTolMode", "Tol. modu", [["", "varsayılan"], ["fixed", "sabit"], ["tiered", "kademeli"]]],
+    ["ratioBasis", "Baz", [["", "varsayılan"], ["area", "alan"], ["height", "yükseklik"]]]];
   function renderMethod() {
     const m = state.method, t = $("methodTable"); if (!m) { t.innerHTML = ""; return; }
     let h = "<thead><tr><th>Analit</th><th>Tip</th><th>Quant</th><th>Qual</th>" + MFIELDS.map(([, l]) => `<th>${l}</th>`).join("") +
-      "<th class='n'>Seri ort. oran ± SD (n)</th><th>İç standart</th><th>Not</th></tr></thead><tbody>";
+      MSELECTS.map(([, l]) => `<th>${l}</th>`).join("") + "<th>Hariç kal. seviyeleri</th><th class='n'>Seri referansı % (n)</th><th>İç standart</th><th>Not</th></tr></thead><tbody>";
+    const ref0 = state.samples[0] ? state.samples[0].results : [];
     m.analytes.forEach((a, i) => {
-      const sr = a.qualQ1 !== null ? seriesRatio(a.name) : null;
+      const hasQ = a.qualQ1 !== null, ref = (ref0.find((r) => r.analyte === a) || {}).ionRef;
+      const ph = (k) => (k === "ratioTol" ? ` placeholder="${state.settings.ratio_tolerance_pct}"` : "");
       h += `<tr><td>${esc(a.name)}</td><td>${esc(a.type)}</td><td class="n">${esc(C.quantLabel(a))}</td><td class="n">${esc(C.qualLabel(a))}</td>` +
-        MFIELDS.map(([k]) => `<td><input id="m-${i}-${k}" data-i="${i}" data-k="${k}" inputmode="decimal" value="${a[k] === null ? "" : esc(a[k])}" aria-label="${esc(a.name)} ${k}"></td>`).join("") +
-        `<td class="n">${sr ? sr.m.toFixed(1) + (sr.sd !== null ? " ± " + sr.sd.toFixed(1) : "") + " (" + sr.n + ")" : ""}</td>` +
-        `<td>${C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : `<select id="m-${i}-istd" data-i="${i}" aria-label="${esc(a.name)} iç standart"><option value="">—</option>` + m.analytes.filter(C.isIstd).map((x) => `<option ${x.name === a.istd ? "selected" : ""}>${esc(x.name)}</option>`).join("") + (a.istd && !m.analytes.some((x) => C.isIstd(x) && x.name === a.istd) ? `<option selected>${esc(a.istd)}</option>` : "") + "</select>"}</td><td><input class="wide" id="m-${i}-notes" data-i="${i}" data-k="notes" value="${esc(a.notes)}" aria-label="${esc(a.name)} not"></td></tr>`;
+        MFIELDS.map(([k]) => (k.startsWith("expectedRatio") || k === "ratioTol") && !hasQ ? "<td></td>" :
+          `<td><input id="m-${i}-${k}" data-i="${i}" data-k="${k}" inputmode="decimal"${ph(k)} value="${a[k] === null ? "" : esc(a[k])}" aria-label="${esc(a.name)} ${k}"></td>`).join("") +
+        MSELECTS.map(([k, , opts]) => !hasQ ? "<td></td>" : `<td><select id="m-${i}-${k}" data-i="${i}" data-k="${k}" aria-label="${esc(a.name)} ${k}">` +
+          opts.map(([v, l]) => `<option value="${v}" ${(a[k] || "") === v ? "selected" : ""}>${l}</option>`).join("") + "</select></td>").join("") +
+        (hasQ ? `<td><input class="lv" id="m-${i}-excl" data-i="${i}" data-k="excludeCalLevels" placeholder="ör. 0.02 ppb" value="${esc((a.excludeCalLevels || []).join(" | "))}" aria-label="${esc(a.name)} hariç seviyeler"></td>` : "<td></td>") +
+        `<td class="n">${ref && ref.value !== null ? ref.value.toFixed(1) + (ref.rsd !== null ? " ± RSD " + ref.rsd.toFixed(0) + "%" : "") + " (" + ref.n + ")" : ""}</td>` +
+        `<td>${C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : `<select id="m-${i}-istd" data-i="${i}" data-k="istd" aria-label="${esc(a.name)} iç standart"><option value="">—</option>` + m.analytes.filter(C.isIstd).map((x) => `<option ${x.name === a.istd ? "selected" : ""}>${esc(x.name)}</option>`).join("") + (a.istd && !m.analytes.some((x) => C.isIstd(x) && x.name === a.istd) ? `<option selected>${esc(a.istd)}</option>` : "") + "</select>"}</td><td><input class="wide" id="m-${i}-notes" data-i="${i}" data-k="notes" value="${esc(a.notes)}" aria-label="${esc(a.name)} not"></td></tr>`;
     });
     t.innerHTML = h + "</tbody>";
   }
   $("methodTable").addEventListener("change", (e) => {
-    const sel = e.target.closest("select");
-    if (sel) { state.method.analytes[+sel.dataset.i].istd = sel.value; methodChanged(); return; }
-    const inp = e.target.closest("input"); if (!inp) return;
-    const a = state.method.analytes[+inp.dataset.i], k = inp.dataset.k;
-    if (k === "notes") a.notes = inp.value.trim();
-    else { const v = inp.value.trim(); if (!v) a[k] = null; else { try { a[k] = C.parseNumber(v); } catch (err) { toast("Sayı değil: " + v); inp.value = a[k] ?? ""; return; } } }
-    methodChanged();
+    const el = e.target.closest("select, input"); if (!el || !el.dataset.k) return;
+    const a = state.method.analytes[+el.dataset.i], k = el.dataset.k;
+    if (el.tagName === "SELECT") a[k] = el.value;
+    else if (k === "notes") a.notes = el.value.trim();
+    else if (k === "excludeCalLevels") a.excludeCalLevels = el.value.split("|").map((x) => x.trim()).filter(Boolean);
+    else { const v = el.value.trim(); if (!v) a[k] = null; else { try { a[k] = C.parseNumber(v); } catch (err) { toast("Sayı değil: " + v); el.value = a[k] ?? ""; return; } } }
+    methodChanged(); renderMethod();
   });
   function methodChanged() {
     state.method.name = state.method.name.replace(/\.csv$/i, "") .replace(/_duzenlendi$/, "") + "_duzenlendi.csv";
     lsSet("lcmseval.method", JSON.stringify({ name: state.method.name, text: C.methodToCsv(state.method) }));
-    state.samples.forEach((sr) => { sr.results.forEach((r) => C.updateFlags(r, state.settings)); C.linkIstd(sr); });
-    C.batchIstdCheck(state.samples, state.settings);
+    state.samples.forEach((sr) => sr.results.forEach((r) => C.updateFlags(r, state.settings)));
+    C.refreshBatch(state.samples, state.settings);
     $("methodChip").innerHTML = "Metot: " + esc(state.method.name) + " · " + state.method.analytes.length + " analit";
     renderSamples(); renderTable(); renderMatrix();
   }
   $("methodDownload").addEventListener("click", () => { if (state.method) saveFile(state.method.name.replace(/\.csv$/i, "") + ".csv", C.methodToCsv(state.method)); });
-  $("ratioFromCal").addEventListener("click", () => {
-    const box = $("ratioConfirm");
-    const todo = state.method.analytes.filter((a) => a.qualQ1 !== null && a.expectedRatio === null && seriesRatio(a.name));
-    if (!todo.length) { box.hidden = false; box.textContent = "Doldurulacak analit yok (beklenen oranı boş ve seride ölçülmüş oranı olan analit bulunmuyor)."; return; }
-    box.hidden = false;
-    box.innerHTML = `${todo.length} analitin boş beklenen oranı, yüklü <b>${state.samples.length}</b> numunenin ortalamasıyla doldurulacak. ` +
-      `Bunu yalnızca yüklü numuneler kalibratör/standart ise yapın. Tolerans alanları boş kalır, siz girin. ` +
-      `<button id="ratioYes" class="primary">Doldur</button> <button id="ratioNo">Vazgeç</button>`;
-    $("ratioYes").onclick = () => { todo.forEach((a) => { a.expectedRatio = +seriesRatio(a.name).m.toFixed(1); }); box.hidden = true; methodChanged(); renderMethod(); toast(todo.length + " beklenen oran dolduruldu"); };
-    $("ratioNo").onclick = () => { box.hidden = true; };
-  });
-
   // --------------------------------------------------------------- ayarlar
   const SLABELS = {
     search_window_min: "Pik arama penceresi (beklenen RT ±, dk)", default_rt_tol_min: "Varsayılan RT toleransı (±, dk)",
@@ -711,40 +766,52 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     min_sn_detect: "Pik saptama için en az S/N", min_sn_quant: "Düşük S/N uyarı eşiği", max_width_min: "En fazla FWHM (dk)",
     max_asymmetry: "En fazla asimetri (%10 yükseklik)", second_peak_frac: "İkinci pik uyarısı (ana pike oranı)",
     istd_dev_pct: "ISTD alan sapması eşiği (%)", ls_area_dev_pct: "LabSolutions alan farkı eşiği (%)", qual_same_bounds: "Qual'ı quant sınırlarıyla entegre et",
+    ratio_tolerance_pct: "İyon oranı toleransı (göreli ±%)", ratio_tolerance_mode: "Tolerans modu", ratio_basis: "İyon oranı bazı",
+    ratio_reference_mode: "Referans oran", ratio_rsd_warn_pct: "Kalibratör oran RSD uyarı eşiği (%)", qualifier_rule: "Birden fazla qualifier kuralı",
+  };
+  const SCHOICES = {
+    ratio_tolerance_mode: [["fixed", "Sabit (göreli ±%)"], ["tiered", "Kademeli (2002/657/EC)"]],
+    ratio_basis: [["area", "Alan"], ["height", "Yükseklik"]],
+    ratio_reference_mode: [["calibrator_mean", "Serideki kalibratör ortalaması"], ["fixed", "Sabit (metottaki değer)"]],
+    qualifier_rule: [["all", "Tüm qualifier'lar PASS"], ["any", "En az biri PASS"]],
   };
   function renderSettings() {
     $("settingsForm").innerHTML = Object.keys(C.DEFAULT_SETTINGS).map((k) => {
       const v = state.settings[k];
+      if (SCHOICES[k]) return `<label for="s-${k}">${SLABELS[k]}<select id="s-${k}" data-k="${k}">${SCHOICES[k].map(([o, l]) => `<option value="${o}" ${o === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
       return typeof v === "boolean" ? `<label for="s-${k}">${SLABELS[k]}<input type="checkbox" id="s-${k}" data-k="${k}" ${v ? "checked" : ""}></label>`
         : `<label for="s-${k}">${SLABELS[k]}<input type="number" step="any" min="0" id="s-${k}" data-k="${k}" value="${v}"></label>`;
     }).join("");
   }
   $("settingsForm").addEventListener("change", (e) => {
     const inp = e.target; const k = inp.dataset.k; if (!k) return;
-    state.settings[k] = inp.type === "checkbox" ? inp.checked : (parseFloat(inp.value) || 0);
+    state.settings[k] = inp.tagName === "SELECT" ? inp.value : inp.type === "checkbox" ? inp.checked : (parseFloat(inp.value) || 0);
     lsSet("lcmseval.settings", JSON.stringify(state.settings));
-    state.samples.forEach((sr) => { sr.results.forEach((r) => C.updateFlags(r, state.settings)); C.linkIstd(sr); });
-    C.batchIstdCheck(state.samples, state.settings);
+    state.samples.forEach((sr) => sr.results.forEach((r) => C.updateFlags(r, state.settings)));
+    C.refreshBatch(state.samples, state.settings);
     renderAll(); toast("Uyarılar güncellendi. Arama ayarları için yeniden entegre edin.");
   });
   $("reintegrateAll").addEventListener("click", () => {
     const box = $("reintConfirm"); box.hidden = false;
     box.innerHTML = 'Tüm numuneler yeniden entegre edilecek; manuel düzeltmeler ve onaylar silinecek. <button id="reYes" class="primary">Devam</button> <button id="reNo">Vazgeç</button>';
-    $("reYes").onclick = () => { box.hidden = true; state.samples = state.samples.map((sr) => C.evaluateSample(sr.file, state.method, state.settings)); C.batchIstdCheck(state.samples, state.settings); state.cur = null; renderAll(); toast("Yeniden entegre edildi"); };
+    $("reYes").onclick = () => { box.hidden = true; state.samples = state.samples.map((sr) => reevaluate(sr, state.method)); C.refreshBatch(state.samples, state.settings); state.cur = null; renderAll(); toast("Yeniden entegre edildi"); };
     $("reNo").onclick = () => { box.hidden = true; };
   });
 
   // ---------------------------------------------------------------- Excel
-  const XCOLS = ["Numune", "Dosya", "Analit", "Tip", "Quant geçiş", "Qual geçiş", "Beklenen RT", "RT", "Başlangıç", "Bitiş", "Quant alan",
-    "Quant yükseklik", "S/N", "Qual RT", "Qual başlangıç", "Qual bitiş", "Qual alan", "İyon oranı %", "Beklenen oran %",
-    "Oran toleransı ±% (bağıl)", "ISTD", "ISTD alan", "Alan/ISTD", "Entegrasyon", "Durum", "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"];
+  const XCOLS = ["Numune", "Numune tipi", "Kal. seviyesi", "Dosya", "Analit", "Tip", "Quant geçiş", "Qualifier", "Beklenen RT", "RT", "Başlangıç", "Bitiş",
+    "Quant alan", "Quant yükseklik", "S/N", "Qual RT", "Qual başlangıç", "Qual bitiş", "Qual alan", "Qual yükseklik", "Oran bazı", "İyon oranı %",
+    "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)", "İyon oranı kararı", "ISTD", "ISTD alan", "Alan/ISTD", "Entegrasyon", "Durum",
+    "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"];
   const rn = (v, d = 3) => (v === null || v === undefined || !isFinite(v) ? null : +(+v).toFixed(d));
   function xrow(sr, r) {
     const a = r.analyte, abs = r.markedAbsent, q = abs ? null : r.quant, l = abs ? null : r.qual, ls = r.lsRef || {};
     const lf = (k) => { const v = parseFloat(ls[k]); return isFinite(v) ? v : null; };
-    return [sr.file.sampleName, sr.file.fileName, a.name, a.type, C.quantLabel(a), C.qualLabel(a), a.expectedRt,
+    const j = a.qualQ1 !== null ? r.ion : null;
+    return [sr.file.sampleName, C.SAMPLE_TYPES[sr.sampleType], sr.calLevel, sr.file.fileName, a.name, a.type, C.quantLabel(a), C.qualLabel(a), a.expectedRt,
       rn(q && q.rt), rn(q && q.start), rn(q && q.end), rn(q && q.area, 0), rn(q && q.height, 0), rn(q && q.sn, 1),
-      rn(l && l.rt), rn(l && l.start), rn(l && l.end), rn(l && l.area, 0), abs ? null : rn(C.ratio(r), 1), a.expectedRatio, a.ratioTol,
+      rn(l && l.rt), rn(l && l.start), rn(l && l.end), rn(l && l.area, 0), rn(l && l.height, 0), a.qualQ1 !== null ? r.ratioBasis : null,
+      abs ? null : rn(C.ratio(r), 1), rn(j && j.reference, 1), rn(j && j.low, 1), rn(j && j.high, 1), rn(j && j.deviation, 1), C.ionDecision(r) || null,
       a.istd, rn(r.istdArea, 0), abs ? null : rn(C.response(r), 5), C.isManual(r) ? "Manuel" : "Otomatik", C.status(r),
       r.flags.filter((f) => f.level !== "bilgi").map((f) => f.message).join(" | "), lf("R. Time"), lf("Start Time"), lf("End Time"), lf("Area")];
   }
@@ -761,9 +828,19 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     [["Alan matrisi", (r) => rn(r.quant && r.quant.area, 0)], ["İyon oranı matrisi", (r) => rn(C.ratio(r), 1)], ["RT matrisi", (r) => rn(r.quant && r.quant.rt)]].forEach(([t, g]) => {
       X.utils.book_append_sheet(wb, sheet([["Numune", ...names], ...state.samples.map((sr) => [sr.file.sampleName, ...sr.results.map((r) => (r.markedAbsent ? null : g(r)))])]), t);
     });
+    const refRows = [["Analit", "Qualifier", "Referans modu", "Oran bazı", "Referans %", "n kalibratör", "Kalibratör oranları %", "RSD %",
+      "Tolerans modu", "Tolerans ±% (göreli)", "Hariç seviyeler", "Dışarıda kalanlar"]];
+    state.samples[0].results.forEach((r0) => {
+      const a = r0.analyte; if (a.qualQ1 === null) return;
+      const ref = r0.ionRef, cfg = C.ratioConfig(a, state.settings);
+      refRows.push([a.name, C.qualLabel(a), cfg.referenceMode, cfg.ratioBasis, rn(ref && ref.value, 1), ref ? ref.n : 0,
+        ref ? ref.values.map((v) => v.toFixed(1)).join(", ") : "", rn(ref && ref.rsd, 1), cfg.toleranceMode,
+        cfg.toleranceMode === "tiered" ? "kademeli" : +(cfg.tolerance * 100).toFixed(1), cfg.excludeCalLevels.join("|"), ref ? ref.excluded.join("; ") : ""]);
+    });
+    X.utils.book_append_sheet(wb, sheet(refRows), "İyon oranı referansları");
     const now = new Date();
     X.utils.book_append_sheet(wb, sheet([["Program", "LCMS Eval (tarayıcı) 0.1"], ["Tarih", now.toLocaleString("tr-TR")], ["Metot", state.method.name],
-      ["Alan birimi", "intensity x saniye (LabSolutions uyumlu, doğrusal baseline)"], ["İyon oranı", "Qual alan / Quant alan x 100"],
+      ["Alan birimi", "intensity x saniye (LabSolutions uyumlu, doğrusal baseline)"], ["İyon oranı", "Qual / Quant x 100; referans = serideki kalibratörlerin ortalaması (veya sabit); göreli tolerans; karar PASS / FAIL / NA"],
       ...Object.entries(state.settings).map(([k, v]) => [k, String(v)]), [],
       ["Not", "Uyarılar yalnızca analist incelemesini yönlendirir; valide metot veya laboratuvar kararının yerine geçmez."]]), "Ayarlar");
     const buf = X.write(wb, { type: "array", bookType: "xlsx" });
@@ -783,7 +860,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       if (res.ok && state.method && !state.samples.length) {
         const file = C.readLabSolutions(await res.text(), "ornek_0.02ppb_kalibrator.txt");
         file.isExample = true; file.sampleName = "Örnek: " + file.sampleName;
-        state.samples.push(C.evaluateSample(file, state.method, state.settings)); state.si = 0; renderAll();
+        state.samples.push(C.evaluateSample(file, state.method, state.settings)); C.refreshBatch(state.samples, state.settings); state.si = 0; renderAll();
         const fr = state.samples[0].results.find((r) => r.analyte.name === "Fentanyl"); if (fr) selectResult(fr, true);
       }
     } catch (e) { /* örnek yok */ }

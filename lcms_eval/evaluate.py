@@ -9,6 +9,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+import re
+
+from . import ion_ratio as ir_mod
 from .integration import Peak, detect_peak, estimate_noise, integrate
 from .method import AnalyteDef, Method
 from .parser import LabSolutionsFile, Trace
@@ -30,6 +33,12 @@ class Settings:
     istd_dev_pct: float = 50.0          # ISTD alanı seri medyanından sapma eşiği
     ls_area_dev_pct: float = 5.0        # LabSolutions alanıyla fark eşiği
     qual_same_bounds: bool = False      # True: qual quant sınırlarıyla entegre edilir
+    ratio_tolerance_pct: float = 30.0   # iyon oranı göreli tolerans varsayılanı (±%)
+    ratio_tolerance_mode: str = "fixed"  # fixed | tiered (2002/657/EC)
+    ratio_basis: str = "area"           # area | height
+    ratio_reference_mode: str = "calibrator_mean"  # calibrator_mean | fixed
+    ratio_rsd_warn_pct: float = 20.0    # kalibratör oranlarının RSD uyarı eşiği
+    qualifier_rule: str = "all"         # birden fazla qualifier: all | any
 
 
 @dataclass
@@ -52,12 +61,23 @@ class AnalyteResult:
     ls_ref: dict | None = None     # LabSolutions kantitatif sonuç satırı (varsa)
     istd_area: float | None = None
     istd_result: "AnalyteResult | None" = None
+    ratio_basis: str = "area"
+    ion: ir_mod.Judgement | None = None      # iyon oranı kararı (PASS/FAIL/NA)
+    ion_ref: ir_mod.Reference | None = None  # serideki referans
 
     @property
     def ratio(self) -> float | None:
-        if self.quant is None or self.qual is None or self.quant.area <= 0 or self.qual.area <= 0:
+        if self.quant is None or self.qual is None or self.marked_absent:
             return None
-        return 100.0 * self.qual.area / self.quant.area
+        if self.ratio_basis == ir_mod.BASIS_HEIGHT:
+            return ir_mod.compute_ratio(self.quant.height, self.qual.height) if self.qual.height > 0 else None
+        return ir_mod.compute_ratio(self.quant.area, self.qual.area) if self.qual.area > 0 else None
+
+    @property
+    def ion_decision(self) -> str:
+        if self.analyte.qual_q1 is None:
+            return ""
+        return self.ion.decision if self.ion else ir_mod.NA
 
     @property
     def response(self) -> float | None:
@@ -181,15 +201,6 @@ def update_flags(res: AnalyteResult, s: Settings) -> None:
         else:
             if abs(ql.rt - q.rt) > s.qq_rt_tol_min:
                 F.append(Flag(WARN, "QQ_RT", f"Quant/qual RT farkı {ql.rt - q.rt:+.3f} dk."))
-            r = res.ratio
-            if a.expected_ratio is None or a.ratio_tol is None:
-                F.append(Flag(INFO, "RATIO_UNDEFINED", "Beklenen iyon oranı/tolerans metotta tanımlı değil."))
-            elif r is not None:
-                dev = 100.0 * (r - a.expected_ratio) / a.expected_ratio
-                if abs(dev) > a.ratio_tol:
-                    F.append(Flag(WARN, "RATIO_OUT",
-                                  f"İyon oranı %{r:.1f}, beklenen %{a.expected_ratio:g} ±%{a.ratio_tol:g} "
-                                  f"(bağıl sapma {dev:+.0f}%)."))
     if res.ls_ref and q is not None:
         _compare_ls(res, s)
 
@@ -211,10 +222,39 @@ def _compare_ls(res: AnalyteResult, s: Settings) -> None:
                               f"Sınırlar LabSolutions'tan farklı (LS {ls_start:.3f}–{ls_end:.3f})."))
 
 
+SAMPLE_TYPES = {"cal": "Kalibratör", "qc": "QC", "sample": "Numune", "blank": "Blank", "zero": "Sıfır kalibratör"}
+
+
+def guess_sample_type(name: str) -> str:
+    n = name.lower()
+    if re.search(r"blank|bo[sş]\b|bo[sş]_|matriks bo", n):
+        return "blank"
+    if re.search(r"zero|s[iı]f[iı]r|\b0 ?ppb", n):
+        return "zero"
+    if re.search(r"\bqc", n):
+        return "qc"
+    if re.search(r"kal[ib]|kalib|\bcal|std|standart", n):
+        return "cal"
+    return "sample"
+
+
+def guess_level(name: str) -> str:
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(ppb|ppt|ng/ml|µg/l|ug/l)", name, re.I)
+    return f"{m.group(1).replace(',', '.')} {m.group(2).lower()}" if m else ""
+
+
 @dataclass
 class SampleResult:
     sample: LabSolutionsFile
     results: list[AnalyteResult]
+    sample_type: str = ""
+    cal_level: str = ""
+
+    def __post_init__(self):
+        if not self.sample_type:
+            self.sample_type = guess_sample_type(self.sample.sample_name)
+        if not self.cal_level:
+            self.cal_level = guess_level(self.sample.sample_name)
 
     def get(self, name: str) -> AnalyteResult | None:
         for r in self.results:
@@ -266,3 +306,76 @@ def batch_istd_check(samples: list[SampleResult], s: Settings) -> None:
             dev = 100.0 * (r.quant.area - med) / med
             if abs(dev) > s.istd_dev_pct:
                 r.flags.append(Flag(WARN, "ISTD_DEV", f"ISTD alanı seri medyanından {dev:+.0f}% sapmış."))
+
+
+def ratio_config(a: AnalyteDef, s: Settings) -> ir_mod.IonRatioConfig:
+    tol = a.ratio_tol if a.ratio_tol is not None else s.ratio_tolerance_pct
+    return ir_mod.IonRatioConfig(
+        ratio_basis=a.ratio_basis or s.ratio_basis,
+        reference_mode=a.ratio_ref_mode or s.ratio_reference_mode,
+        fixed_reference=a.expected_ratio,
+        exclude_cal_levels=list(a.exclude_cal_levels),
+        tolerance_mode=a.ratio_tol_mode or s.ratio_tolerance_mode,
+        tolerance=tol / 100.0,
+        qualifier_rule=s.qualifier_rule)
+
+
+def _usable_for_reference(r: AnalyteResult) -> bool:
+    return (not r.marked_absent and r.quant is not None and r.qual is not None
+            and not any(f.level == ERROR for f in r.flags)
+            and not any(f.code in ("QUAL_NOT_FOUND", "NO_QUAL_TRACE") for f in r.flags))
+
+
+ION_CODES = ("ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL")
+
+
+def apply_ion_ratio(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.Reference]:
+    """Seri bazında referans oranları hesaplar ve her sonuca PASS/FAIL/NA kararı yazar."""
+    refs: dict[str, ir_mod.Reference] = {}
+    if not samples:
+        return refs
+    for a in [r.analyte for r in samples[0].results]:
+        rs = [(sr, sr.get(a.name)) for sr in samples]
+        cfg = ratio_config(a, s)
+        for _, r in rs:
+            if r is None:
+                continue
+            r.ratio_basis = cfg.ratio_basis
+            r.flags = [f for f in r.flags if f.code not in ION_CODES]
+            r.ion, r.ion_ref = None, None
+        if a.qual_q1 is None:
+            continue
+        cals = [(sr.sample.sample_name, sr.cal_level, r.ratio if _usable_for_reference(r) else None)
+                for sr, r in rs if r is not None and sr.sample_type == "cal"]
+        ref = ir_mod.compute_reference(cals, cfg)
+        refs[a.name] = ref
+        for sr, r in rs:
+            if r is None:
+                continue
+            r.ion_ref = ref
+            r.ion = ir_mod.judge(r.ratio, ref.value, cfg)
+            found = r.quant is not None and not r.marked_absent and not any(f.level == ERROR for f in r.flags)
+            if not found:
+                continue
+            j = r.ion
+            if j.decision == ir_mod.FAIL:
+                r.flags.append(Flag(WARN, "ION_RATIO_FAIL",
+                                    f"İyon oranı uyumsuz, doğrulanamadı: %{j.ratio:.1f} (referans %{j.reference:.1f}, "
+                                    f"aralık %{j.low:.1f}–%{j.high:.1f}, sapma {j.deviation:+.0f}%)."))
+            elif j.decision == ir_mod.NA and j.ratio is not None and ref.value is None:
+                why = ("sabit referans oran metotta girilmemiş" if cfg.reference_mode == ir_mod.REF_FIXED
+                       else "seride geçerli kalibratör yok")
+                r.flags.append(Flag(WARN, "ION_RATIO_NO_REF", f"Referans iyon oranı hesaplanamadı ({why}); karar NA."))
+            if ref.rsd is not None and ref.rsd > s.ratio_rsd_warn_pct:
+                lvl = WARN if sr.sample_type == "cal" else INFO
+                r.flags.append(Flag(lvl, "ION_RATIO_RSD",
+                                    f"Kalibratör oranlarının RSD'si %{ref.rsd:.0f} (> %{s.ratio_rsd_warn_pct:g})."))
+    return refs
+
+
+def refresh_batch(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.Reference]:
+    """Seri düzeyindeki tüm kontrolleri yeniler: ISTD bağlantısı, ISTD sapması, iyon oranı."""
+    for sr in samples:
+        link_istd(sr)
+    batch_istd_check(samples, s)
+    return apply_ion_ratio(samples, s)

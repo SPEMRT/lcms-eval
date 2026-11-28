@@ -130,3 +130,24 @@ def test_istd_link_and_missing_flag():
     link_istd(sr)
     assert fent.istd_area is None and any(f.code == "ISTD_MISSING" for f in fent.flags)
     assert fent.status == "Kontrol et"
+
+
+def test_batch_ion_ratio_with_real_files():
+    from lcms_eval.evaluate import refresh_batch
+    m = load_method(METHOD)
+    files = sorted((ROOT / "sample_data").glob("*.txt"))
+    srs = [evaluate_sample(read_labsolutions_txt(f), m, Settings()) for f in files]
+    refresh_batch(srs, Settings())
+    assert [sr.sample_type for sr in srs] == ["cal", "cal", "cal", "sample"]
+    fent = [sr.get("Fentanyl") for sr in srs]
+    assert fent[0].ion_ref.n == 3
+    assert fent[0].ion.reference == pytest.approx(sum(r.ratio for r in fent[:3]) / 3)
+    assert [r.ion_decision for r in fent] == ["PASS", "PASS", "PASS", "FAIL"]
+    assert any(f.code == "ION_RATIO_FAIL" for f in fent[3].flags)
+    srs[3].sample_type = "cal"            # numune tipi değişince referans yeniden hesaplanır
+    refresh_batch(srs, Settings())
+    assert fent[0].ion_ref.n == 4
+    for sr in srs:
+        sr.sample_type = "sample"         # kalibratör yoksa: NA + uyarı
+    refresh_batch(srs, Settings())
+    assert fent[0].ion_decision == "NA" and any(f.code == "ION_RATIO_NO_REF" for f in fent[0].flags)

@@ -43,6 +43,15 @@ RT, alan, Alan/ISTD ve RRT görünür; tabloda "İç standarda göre grupla" / "
 İç standart piki yoksa bağlı analitlerde uyarı çıkar. Tarayıcı sürümünde iç standart, beklenen RT ve
 beklenen iyon oranları **Metot** sekmesinden düzenlenip CSV olarak indirilebilir.
 
+İyon oranı (`iyon_orani_spesifikasyonu`): oran = qual / quant × 100 (alan; isteğe bağlı yükseklik).
+Referans oran her seride, tipi **Kalibratör** olan numunelerin ortalamasıdır (blank, sıfır kalibratör,
+integrasyonu başarısız olanlar ve "hariç" seviyeler katılmaz) ya da metotta sabit girilir.
+Göreli tolerans varsayılan ±%30 (analit bazında değiştirilebilir; kademeli 2002/657/EC modu seçilebilir).
+Karar: aralıkta PASS, dışında FAIL ("iyon oranı uyumsuz, doğrulanamadı"), hesaplanamıyorsa NA.
+FAIL sonucu otomatik reddetmez; "Kontrol et" olarak analiste yönlendirir. Kalibratör oranlarının RSD'si
+%20'yi aşarsa uyarı verilir. Numune tipi ve kalibratör seviyesi dosya adından tahmin edilir ve soldaki
+panelden değiştirilebilir. Seri özeti sekmesinde analit başına referans, kalibratör oranları ve RSD listelenir.
+
 Renkler: yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = analist onayladı, gri = analist "pik yok" dedi.
 
 ## Metot dosyası (`methods/*.csv`)
@@ -55,7 +64,12 @@ Excel ile düzenlenebilir. Program açılışta `methods` klasöründeki ilk CSV
 | qual_q1, qual_q3 | Qualifier geçişi (yoksa boş) |
 | expected_rt_min, rt_tolerance_min | Beklenen RT ve tolerans (tolerans boşsa Ayarlar'daki varsayılan) |
 | internal_standard | ISTD'nin `analyte` adı |
-| expected_ion_ratio_pct, ion_ratio_tolerance_pct | Beklenen oran (%) ve **bağıl** tolerans (ör. 20 → ±%20). Boşsa oran kontrolü yapılmaz. |
+| ion_ratio_reference_mode | `calibrator_mean` (serideki kalibratör ortalaması, varsayılan) veya `fixed` |
+| expected_ion_ratio_pct | Sabit referans oran (%); yalnız `fixed` modunda kullanılır |
+| ion_ratio_tolerance_pct | **Göreli** tolerans (30 → referansın ±%30'u); boşsa Ayarlar'daki varsayılan |
+| ion_ratio_tolerance_mode | `fixed` veya `tiered` (2002/657/EC: >%50 ±20, %20–50 ±25, %10–20 ±30, ≤%10 ±50) |
+| ion_ratio_basis | `area` (varsayılan) veya `height` |
+| exclude_cal_levels | Referanstan hariç tutulacak kalibratör seviyeleri, `|` ile ayrılır (ör. `0.02 ppb`) |
 
 **Mevcut dosya TASLAKTIR**: geçişler 6 mL LabSolutions kantitatif tablosundan ve TXT içindeki event
 gruplamasından çıkarıldı; beklenen iyon oranları boş. Kullanmadan önce metotla doğrulayın.

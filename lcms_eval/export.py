@@ -1,0 +1,135 @@
+"""Sonuçların Excel (xlsx) ve CSV olarak dışa aktarılması."""
+from __future__ import annotations
+
+import csv
+import datetime as dt
+from dataclasses import asdict
+from pathlib import Path
+
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+from . import __version__
+from .evaluate import AnalyteResult, SampleResult, Settings
+from .method import Method
+
+STATUS_FILL = {
+    "Uygun": "E6F4EA", "Onaylandı": "D4ECFF", "Onaylandı (uyarılı)": "D4ECFF",
+    "Kontrol et": "FFF4D6", "Pik bulunamadı": "FDE2E1", "Pik yok (analist)": "EEEEEE",
+}
+
+COLUMNS = ["Numune", "Dosya", "Analit", "Tip", "Quant geçiş", "Qual geçiş", "Beklenen RT",
+           "RT", "Başlangıç", "Bitiş", "Quant alan", "Quant yükseklik", "S/N",
+           "Qual RT", "Qual başlangıç", "Qual bitiş", "Qual alan", "İyon oranı %",
+           "Beklenen oran %", "Oran toleransı ±% (bağıl)", "ISTD", "ISTD alan", "Alan/ISTD",
+           "Entegrasyon", "Durum", "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"]
+
+
+def _r(v, nd=3):
+    return None if v is None else round(float(v), nd)
+
+
+def result_row(sr: SampleResult, r: AnalyteResult) -> list:
+    a, q, l, ls = r.analyte, r.quant, r.qual, r.ls_ref or {}
+    absent = r.marked_absent
+    qq = None if absent else q
+    ll = None if absent else l
+
+    def lsnum(key):
+        try:
+            return float(ls[key])
+        except (KeyError, ValueError, TypeError):
+            return None
+
+    return [
+        sr.sample.sample_name, sr.sample.path.name, a.name, a.type, a.quant_label, a.qual_label,
+        a.expected_rt, _r(qq and qq.rt), _r(qq and qq.start), _r(qq and qq.end),
+        _r(qq and qq.area, 0), _r(qq and qq.height, 0), _r(qq and qq.sn, 1),
+        _r(ll and ll.rt), _r(ll and ll.start), _r(ll and ll.end), _r(ll and ll.area, 0),
+        None if absent else _r(r.ratio, 1), a.expected_ratio, a.ratio_tol, a.istd,
+        _r(r.istd_area, 0), None if absent else _r(r.response, 5),
+        "Manuel" if r.manual else "Otomatik", r.status,
+        " | ".join(f.message for f in r.flags if f.level != "bilgi"),
+        lsnum("R. Time"), lsnum("Start Time"), lsnum("End Time"), lsnum("Area"),
+    ]
+
+
+def _autosize(ws):
+    for col in ws.columns:
+        width = max(len(str(c.value)) if c.value is not None else 0 for c in col)
+        ws.column_dimensions[get_column_letter(col[0].column)].width = min(max(10, width + 2), 60)
+
+
+def _header(ws, cols):
+    ws.append(cols)
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    ws.freeze_panes = "A2"
+
+
+def export_excel(samples: list[SampleResult], method: Method, settings: Settings, path: str | Path) -> None:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sonuçlar"
+    _header(ws, COLUMNS)
+    status_col = COLUMNS.index("Durum") + 1
+    review = []
+    for sr in samples:
+        for r in sr.results:
+            row = result_row(sr, r)
+            ws.append(row)
+            fill = STATUS_FILL.get(r.status)
+            if fill:
+                ws.cell(ws.max_row, status_col).fill = PatternFill("solid", fgColor=fill)
+            if r.status in ("Kontrol et", "Pik bulunamadı"):
+                review.append(row)
+    _autosize(ws)
+
+    ws2 = wb.create_sheet("Kontrol listesi")
+    _header(ws2, COLUMNS)
+    for row in review:
+        ws2.append(row)
+    _autosize(ws2)
+
+    names = [a.name for a in method.analytes]
+    for title, getter in (("Alan matrisi", lambda r: _r(r.quant and r.quant.area, 0)),
+                          ("İyon oranı matrisi", lambda r: _r(r.ratio, 1)),
+                          ("RT matrisi", lambda r: _r(r.quant and r.quant.rt))):
+        wsm = wb.create_sheet(title)
+        _header(wsm, ["Numune"] + names)
+        for sr in samples:
+            vals = []
+            for n in names:
+                r = sr.get(n)
+                vals.append(None if (r is None or r.marked_absent) else getter(r))
+            wsm.append([sr.sample.sample_name] + vals)
+            for j, n in enumerate(names, start=2):
+                r = sr.get(n)
+                fill = STATUS_FILL.get(r.status) if r else None
+                if fill:
+                    wsm.cell(wsm.max_row, j).fill = PatternFill("solid", fgColor=fill)
+        _autosize(wsm)
+
+    ws3 = wb.create_sheet("Ayarlar")
+    ws3.append(["Program", f"LCMS Eval {__version__}"])
+    ws3.append(["Tarih", dt.datetime.now().strftime("%Y-%m-%d %H:%M")])
+    ws3.append(["Metot dosyası", str(method.path) if method.path else ""])
+    ws3.append(["Alan birimi", "intensity x saniye (LabSolutions uyumlu, doğrusal baseline)"])
+    ws3.append(["İyon oranı", "Qual alan / Quant alan x 100"])
+    for k, v in asdict(settings).items():
+        ws3.append([k, v])
+    ws3.append([])
+    ws3.append(["Not", "Uyarılar yalnızca analist incelemesini yönlendirir; valide metot veya "
+                       "laboratuvar kararının yerine geçmez."])
+    _autosize(ws3)
+    wb.save(path)
+
+
+def export_csv(samples: list[SampleResult], path: str | Path) -> None:
+    with open(path, "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.writer(fh, delimiter=";")
+        w.writerow(COLUMNS)
+        for sr in samples:
+            for r in sr.results:
+                w.writerow(result_row(sr, r))

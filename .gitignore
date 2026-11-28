@@ -1,0 +1,9 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+# Laboratuvar verileri depoya konmaz
+sample_data/
+web/ornek_*.txt
+*.xlsx
+tests/fixture_*.txt
+docs/img/

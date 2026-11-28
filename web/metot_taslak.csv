@@ -1,0 +1,40 @@
+﻿id,analyte,type,quant_q1,quant_q3,qual_q1,qual_q3,expected_rt_min,rt_tolerance_min,internal_standard,expected_ion_ratio_pct,ion_ratio_tolerance_pct,notes
+1,Morfin,Target,286.0000,165.1000,286.1000,153.2000,2.758,,Morphine-d3,,,6mL örnekte Not Identified.
+2,Norfentanyl,Target,233.0000,55.1000,233.0000,150.2000,4.297,,Fentanyl-d5,,,
+3,Fentanyl,Target,337.1000,105.1000,336.9000,187.9000,5.595,,Fentanyl-d5,,,
+4,Carfentanyl,Target,395.0000,335.1000,395.0000,113.0000,5.744,,Fentanyl-d5,,,
+5,Acetylfentanyl,Target,322.9000,105.1000,322.9000,188.1000,5.180,,Fentanyl-d5,,,
+6,Para-Fluorofentanyl,Target,355.0000,188.1000,355.0000,105.0000,5.503,,Fentanyl-d5,,,
+7,MT-45,Target,349.0000,181.0000,349.0000,169.1000,6.915,,Protonitazene-d7,,,
+8,U-47700,Target,328.9000,284.0000,328.9000,172.9000,5.366,,Protonitazene-d7,,,
+9,Metonitazene,Target,382.9000,100.1000,382.9000,72.0000,5.289,,Protonitazene-d7,,,
+10,N-Pyrrolidino Metonitazene,Target,381.0000,98.0000,380.9000,56.0000,5.106,,Protonitazene-d7,,,
+11,Protonitazene,Target,411.0000,100.1000,411.0000,72.1000,6.257,,Protonitazene-d7,,,"411>100.1 iki eventte (22,24) var; her iki event de 6.05 ve 6.26 piklerini içeriyor. Qualifier (72.0 mı 72.1 mi) metotla doğrulanmalı."
+12,N-Pyrrolidino Protonitazene,Target,409.0000,98.1000,409.0000,56.1000,6.035,,Protonitazene-d7,,,
+13,N-Desethyl Protonitazene met,Target,383.0000,72.0000,383.0000,312.0000,5.777,,Protonitazene-d7,,,
+14,Isotonitazene,Target,411.0000,100.1000,411.0000,72.0000,6.050,,Protonitazene-d7,,,"Bkz. Protonitazene notu (izomer, aynı quant geçişi)."
+15,Etonitazene,Target,397.0000,100.2000,397.0000,72.1000,5.729,,Protonitazene-d7,,,
+16,N- Pyrrolidino Etonitazene,Target,395.0000,98.0000,395.0000,56.1000,5.529,,Protonitazene-d7,,,
+17,N-Desethyl Etonitazene,Target,369.0000,72.1000,369.0000,298.1000,5.294,,Fentanyl-d5,,,
+18,Etazene,Target,352.0000,100.1000,352.0000,72.1000,5.389,,Fentanyl-d5,,,
+19,Tramadol,Target,264.2000,58.0000,,,4.453,,Fentanyl-d5,,,
+20,Xylazine,Target,221.2000,89.9000,221.2000,163.9000,4.574,,Fentanyl-d5,,,
+21,Codeine,Target,300.0000,164.9000,300.0000,214.9000,3.585,,Fentanyl-d5,,,
+22,Thebaine,Target,312.0000,57.9000,312.0000,250.9000,5.015,,Fentanyl-d5,,,
+23,Diazepam,Target,284.8000,193.2000,284.8000,154.1000,7.480,,Bromazolam-d5,,,ISTD grubu 2 (Bromazolam-d5) - Diazepam-D5 değil; metotla teyit edin.
+24,Alprazolam,Target,309.1000,281.0000,309.1000,204.9000,7.102,,Alprazolam-d5,,,
+25,Bromazolam,Target,352.8000,325.0000,352.8000,205.1000,7.253,,Bromazolam-d5,,,
+26,Clonazolam,Target,353.8000,308.0000,353.8000,280.0000,6.573,,Flubromazepam-d4,,,
+27,Etizolam,Target,342.8000,314.0000,342.8000,258.9000,7.477,,Bromazolam-d5,,,
+28,Flualprazolam,Target,326.8000,223.0000,,,6.879,,Bromazolam-d5,,,
+29,Flubromazepam,Target,332.7000,226.0000,332.7000,183.9000,6.701,,Flubromazepam-d4,,,
+30,Flubromazolam,Target,370.8000,223.0000,370.7000,292.0000,7.019,,Alprazolam-d5,,,
+31,Alprazolam-d5,ISTD,314.1000,286.0000,,,7.079,,,,,
+32,Bromazolam-d5,ISTD,357.8000,330.0000,,,7.231,,,,,
+33,Diazepam-D5,ISTD,290.1000,198.1000,,,7.035,,,,,
+34,Fentanyl-d5,ISTD,342.0000,188.1000,,,5.577,,,,,
+35,Flubromazepam-d4,ISTD,336.8000,230.2000,,,6.684,,,,,
+36,Morphine-d3,ISTD,289.1000,164.9000,,,2.744,,,,,6mL örnekte Not Identified.
+37,Protonitazene-d7,ISTD,418.1000,100.1000,,,6.220,,,,,
+38,Para-Bromofentanyl,Target,416.0000,319.2500,416.0000,151.1500,7.388,,Fentanyl-d5,,,"Çok yüksek sinyal, 0.02 ve 0.05 ppb de aynı alan -> konsantrasyonla değişmiyor; 6mL tabloda Auto, Conc 0.000. Kimlik/kontaminasyon doğrulanmalı."
+39,Para-Bromofentanyl (415.1),Target,415.1000,295.2000,415.1000,383.0000,8.861,,Alprazolam-d5,,,"Para-Bromofentanyl ikinci kez, farklı geçiş (415.1). Pik bulunamadı. Metot kaydı doğrulanmalı."

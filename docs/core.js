@@ -1,0 +1,467 @@
+/* LCMS Eval — hesaplama çekirdeği (Python lcms_eval paketinin birebir JavaScript karşılığı).
+ * Tarayıcıda global `LCMSCore`, Node'da module.exports olarak kullanılır.
+ * Alan: doğrusal baseline + trapez, intensity x saniye (LabSolutions uyumlu).
+ */
+(function (root) {
+  "use strict";
+
+  // ------------------------------------------------------------ yardımcılar
+  function parseNumber(text) {
+    let s = String(text).trim().replace(/ /g, "").replace(/ /g, "");
+    if (!s) throw new Error("boş değer");
+    if (s.includes(",") && s.includes(".")) {
+      if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
+      else s = s.replace(/,/g, "");
+    } else if (s.includes(",")) s = s.replace(",", ".");
+    if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) throw new Error("sayı değil: " + text);
+    return parseFloat(s);
+  }
+  const median = (a) => {
+    const b = Float64Array.from(a).sort();
+    const n = b.length;
+    return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2;
+  };
+  function percentile(a, p) { // numpy 'linear'
+    const b = Float64Array.from(a).sort();
+    const pos = (b.length - 1) * p / 100, lo = Math.floor(pos), hi = Math.ceil(pos);
+    return b[lo] + (b[hi] - b[lo]) * (pos - lo);
+  }
+  function interp(x, xs, ys) {
+    const n = xs.length;
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+    // numpy.interp: tekrar eden x'lerde sağdaki aralık
+    if (xs[hi] === xs[lo]) return ys[hi];
+    return ys[lo] + (ys[hi] - ys[lo]) * (x - xs[lo]) / (xs[hi] - xs[lo]);
+  }
+  const fx = (v) => v.toFixed(4);
+
+  // ---------------------------------------------------------------- parser
+  const SECTION = /^\s*\[([^\]]+)\]\s*$/;
+  const LABEL = /^(\d+)-(\d+)\s*MS\s*\(([A-Za-z]?[+-])\)\s*(?:m\/z\s*)?(.*)$/;
+  const TRANSITION = /^(\d+(?:[.,]\d+)?)\s*>\s*(\d+(?:[.,]\d+)?)$/;
+  const split = (line) => line.includes("\t") ? line.split("\t").map((p) => p.trim())
+    : line.trim().split(/\s{2,}/).map((p) => p.trim());
+
+  function parseLabel(label) {
+    const out = { kind: "OTHER", segment: null, event: null, polarity: null, q1: null, q3: null };
+    const m = LABEL.exec(label.trim());
+    if (!m) { if (label.trim().toUpperCase().endsWith("TIC")) out.kind = "TIC"; return out; }
+    out.segment = +m[1]; out.event = +m[2]; out.polarity = m[3];
+    const rest = m[4].trim(), t = TRANSITION.exec(rest);
+    if (t) { out.kind = "MRM"; out.q1 = parseNumber(t[1]); out.q3 = parseNumber(t[2]); }
+    else if (rest.toUpperCase() === "TIC" || rest.toUpperCase().endsWith(" TIC")) out.kind = "TIC";
+    else if (rest.toUpperCase().startsWith("MIC")) out.kind = "MIC";
+    return out;
+  }
+
+  function parseChromatogram(lines, start, warnings) {
+    const meta = {}; const rt = [], inten = []; let inData = false, bad = 0;
+    for (const [, line] of lines) {
+      if (!line.trim()) continue;
+      const parts = split(line);
+      const head = parts[0].toLowerCase().replace(/ /g, "");
+      if (head.startsWith("r.time")) { inData = true; continue; }
+      if (!inData) { meta[parts[0]] = parts.length > 1 ? parts[1] : ""; continue; }
+      try { const r = parseNumber(parts[0]), y = parseNumber(parts[1]); rt.push(r); inten.push(y); }
+      catch (e) { bad++; }
+    }
+    const label = (meta["m/z"] || "").trim();
+    if (!label) { warnings.push(`Satır ${start}: kromatogram bloğunda 'm/z' etiketi yok, atlandı.`); return null; }
+    if (!rt.length) { warnings.push(`Satır ${start}: '${label}' bloğunda veri noktası yok, atlandı.`); return null; }
+    if (bad) warnings.push(`Satır ${start}: '${label}' bloğunda ${bad} satır okunamadı.`);
+    const num = (k) => { try { return parseNumber(meta[k] || ""); } catch (e) { return null; } };
+    const declared = num("# of Points");
+    if (declared !== null && Math.round(declared) !== rt.length)
+      warnings.push(`Satır ${start}: '${label}' bildirilen nokta sayısı ${Math.round(declared)}, okunan ${rt.length}.`);
+    let sorted = true;
+    for (let i = 1; i < rt.length; i++) if (rt[i] < rt[i - 1]) { sorted = false; break; }
+    let order = rt.map((_, i) => i);
+    if (!sorted) {
+      warnings.push(`Satır ${start}: '${label}' RT değerleri sıralı değildi, sıralandı.`);
+      order.sort((a, b) => rt[a] - rt[b] || a - b);
+    }
+    const info = parseLabel(label);
+    return Object.assign({
+      label, rt: Float64Array.from(order, (i) => rt[i]), intensity: Float64Array.from(order, (i) => inten[i]),
+      declaredPoints: declared !== null ? Math.round(declared) : null,
+      startMin: num("Start Time(min)"), endMin: num("End Time(min)"), sourceLine: start,
+    }, info);
+  }
+
+  function parseQuant(lines) {
+    let header = null; const rows = [];
+    for (const [, line] of lines) {
+      const parts = line.split("\t");
+      if (parts[0].trim() === "ID#") { header = parts.map((p) => p.trim()); continue; }
+      if (header && /^\d+$/.test(parts[0].trim())) {
+        const r = {}; header.forEach((h, i) => { r[h] = (parts[i] || "").trim(); }); rows.push(r);
+      }
+    }
+    return rows;
+  }
+
+  function readLabSolutions(text, fileName) {
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    const res = { fileName, header: {}, sampleInfo: {}, traces: [], quantResults: [], warnings: [] };
+    const sections = []; let cur = null;
+    text.split(/\r\n|\n|\r/).forEach((line, i) => {
+      const m = SECTION.exec(line);
+      if (m) { cur = [m[1].trim(), i + 1, []]; sections.push(cur); }
+      else if (cur) cur[2].push([i + 1, line]);
+    });
+    if (!sections.length) res.warnings.push("Dosyada LabSolutions bölüm başlığı ([...]) bulunamadı.");
+    for (const [name, start, lines] of sections) {
+      try {
+        if (name === "MS Chromatogram") {
+          const tr = parseChromatogram(lines, start, res.warnings); if (tr) res.traces.push(tr);
+        } else if (name === "Header" || name === "Sample Information") {
+          const target = name === "Header" ? res.header : res.sampleInfo;
+          for (const [, line] of lines) {
+            const p = line.split("\t");
+            if (p[0].trim()) target[p[0].trim()] = p.length > 1 ? p[1].trim() : "";
+          }
+        } else if (name === "MS Quantitative Results") res.quantResults = parseQuant(lines);
+      } catch (e) { res.warnings.push(`Satır ${start}: [${name}] bölümü okunamadı: ${e.message}`); }
+    }
+    if (!res.traces.some((t) => t.kind === "MRM"))
+      res.warnings.push("Dosyada MRM geçişi bulunamadı. LabSolutions ASCII dönüşümünde 'MS Chromatogram (MC)' seçeneğinin işaretli olduğundan emin olun.");
+    const sn = (res.sampleInfo["Sample Name"] || "").trim();
+    const df = (res.header["Data File Name"] || "").trim();
+    res.sampleName = sn || (df ? df.split(/[\\/]/).pop().replace(/\.[^.]*$/, "") : fileName.replace(/\.[^.]*$/, ""));
+    return res;
+  }
+
+  const findMrm = (file, q1, q3, tol = 0.005) => file.traces.filter((t) => t.kind === "MRM" &&
+    Math.abs(t.q1 - q1) <= tol && Math.abs(t.q3 - q3) <= tol);
+  const transitionOf = (t) => t.q1 === null ? t.label : `${fx(t.q1)}>${fx(t.q3)}`;
+
+  // ------------------------------------------------------------ entegrasyon
+  function savgol5(y) {
+    const n = y.length; const out = Float64Array.from(y);
+    if (n < 5) return out;
+    const k = [-3, 12, 17, 12, -3];
+    for (let i = 2; i < n - 2; i++) {
+      let s = 0; for (let m = 0; m < 5; m++) s += k[m] * y[i + m - 2]; out[i] = s / 35;
+    }
+    return out;
+  }
+  function estimateNoise(y) {
+    if (y.length < 4) return 1;
+    const d = new Float64Array(y.length - 1);
+    for (let i = 1; i < y.length; i++) d[i - 1] = y[i] - y[i - 1];
+    const md = median(d);
+    const sigma = 1.4826 * median(d.map((v) => Math.abs(v - md))) / Math.SQRT2;
+    return Math.max(sigma, 1);
+  }
+  function cross(xx, c, i, level, dir) {
+    let j = i;
+    while (j > 0 && j < c.length - 1 && c[j] > level) j += dir;
+    if (c[j] > level) return null;
+    const k = j - dir;
+    if (c[k] === c[j]) return xx[j];
+    return xx[j] + (level - c[j]) * (xx[k] - xx[j]) / (c[k] - c[j]);
+  }
+  function widthAt(xx, c, i, frac) {
+    if (c[i] <= 0) return null;
+    const l = cross(xx, c, i, c[i] * frac, -1), r = cross(xx, c, i, c[i] * frac, 1);
+    return l === null || r === null ? null : r - l;
+  }
+  function asymmetry(xx, c, i) {
+    if (c[i] <= 0) return null;
+    const l = cross(xx, c, i, c[i] * 0.1, -1), r = cross(xx, c, i, c[i] * 0.1, 1);
+    if (l === null || r === null || xx[i] - l <= 0) return null;
+    return (r - xx[i]) / (xx[i] - l);
+  }
+
+  function integrate(rt, y, start, end, mode = "Manuel", noise = null) {
+    if (end < start) [start, end] = [end, start];
+    start = Math.max(start, rt[0]); end = Math.min(end, rt[rt.length - 1]);
+    const ys = interp(start, rt, y), ye = interp(end, rt, y);
+    if (end - start <= 0) return { start, end, rt: start, area: 0, height: 0, baseStart: ys, baseEnd: ye, sn: null, widthMin: null, asymmetry: null, mode, secondPeakRatio: null };
+    const xx = [start], yy = [ys];
+    for (let i = 0; i < rt.length; i++) if (rt[i] > start && rt[i] < end) { xx.push(rt[i]); yy.push(y[i]); }
+    xx.push(end); yy.push(ye);
+    const c = yy.map((v, i) => v - (ys + (ye - ys) * (xx[i] - start) / (end - start)));
+    let area = 0;
+    for (let i = 1; i < xx.length; i++) area += (xx[i] - xx[i - 1]) * 60 * (c[i] + c[i - 1]) / 2;
+    let im = 0; for (let i = 1; i < c.length; i++) if (c[i] > c[im]) im = i;
+    if (noise === null) noise = estimateNoise(y);
+    return {
+      start, end, rt: xx[im], area, height: c[im], baseStart: ys, baseEnd: ye,
+      sn: noise > 0 ? c[im] / noise : null, widthMin: widthAt(xx, c, im, 0.5),
+      asymmetry: asymmetry(xx, c, im), mode, secondPeakRatio: null,
+    };
+  }
+
+  function detectPeak(rt, y, center, halfWindow, maxWidth = 0.6) {
+    const n = rt.length;
+    if (n < 5) return null;
+    const ys = savgol5(y), noise = estimateNoise(y);
+    const win = []; for (let i = 0; i < n; i++) if (Math.abs(rt[i] - center) <= halfWindow) win.push(i);
+    if (!win.length) return null;
+    let cand = win.filter((i) => i > 0 && i < n - 1 && ys[i] >= ys[i - 1] && ys[i] >= ys[i + 1]);
+    if (!cand.length) cand = [win.reduce((a, b) => (ys[b] > ys[a] ? b : a))];
+    cand = cand.map((i, k) => [i, k]).sort((a, b) => ys[b[0]] - ys[a[0]] || a[1] - b[1]).map((p) => p[0]);
+    const apex = cand[0];
+    const lim = Math.max(0.5, maxWidth), localVals = [];
+    for (let i = 0; i < n; i++) if (Math.abs(rt[i] - rt[apex]) <= lim) localVals.push(ys[i]);
+    const baseLevel = percentile(localVals, 10), amp = ys[apex] - baseLevel;
+    if (amp <= 0) return null;
+    const thr = baseLevel + Math.max(2 * noise, 0.01 * amp);
+    const rise = Math.max(2 * noise, 0.03 * amp), tailLevel = baseLevel + 0.25 * amp;
+    const half = maxWidth / 2; let lmin = Infinity, rmin = Infinity;
+    for (let i = 0; i < n; i++) {
+      if (rt[i] >= rt[apex] - half && rt[i] <= rt[apex]) lmin = Math.min(lmin, ys[i]);
+      if (rt[i] <= rt[apex] + half && rt[i] >= rt[apex]) rmin = Math.min(rmin, ys[i]);
+    }
+    const sideFloor = { "-1": lmin, "1": rmin };
+    function walk(dir) {
+      let iMin = apex, j = apex;
+      for (;;) {
+        j += dir;
+        if (j < 0 || j >= n || Math.abs(rt[j] - rt[apex]) > half) return iMin;
+        if (ys[j] <= thr) return j;
+        if (j !== apex && ys[j] <= sideFloor[dir] + Math.max(2 * noise, 0.01 * amp)) return j;
+        if (ys[j] < ys[iMin]) iMin = j;
+        else if (ys[j] > ys[iMin] + rise) return iMin;
+        if (ys[j] < tailLevel) {
+          const ahead = [];
+          if (dir > 0) for (let k = j; k < Math.min(j + 5, n); k++) ahead.push(ys[k]);
+          else for (let k = j; k >= Math.max(j - 4, 0); k--) ahead.push(ys[k]);
+          if (ahead.length >= 3 && ys[j] - Math.min(...ahead) < 1.5 * noise) return j;
+        }
+      }
+    }
+    const left = walk(-1), right = walk(1);
+    const pk = integrate(rt, y, rt[left], rt[right], "Otomatik", noise);
+    if (Math.abs(pk.rt - rt[apex]) > 0.02) pk.rt = rt[apex];
+    const others = cand.slice(1).filter((i) => rt[i] < rt[left] || rt[i] > rt[right]).map((i) => ys[i] - baseLevel);
+    if (others.length) pk.secondPeakRatio = Math.max(...others) / amp;
+    return pk;
+  }
+
+  // ----------------------------------------------------------------- metot
+  const METHOD_COLUMNS = ["id", "analyte", "type", "quant_q1", "quant_q3", "qual_q1", "qual_q3",
+    "expected_rt_min", "rt_tolerance_min", "internal_standard", "expected_ion_ratio_pct",
+    "ion_ratio_tolerance_pct", "notes"];
+
+  function parseCsv(text, delim) {
+    const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) {
+        if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(f); f = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(f); rows.push(row); row = []; f = "";
+      } else f += ch;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim()));
+  }
+  const opt = (v) => { v = (v || "").trim(); if (!v) return null; try { return parseNumber(v); } catch (e) { return null; } };
+
+  function loadMethod(text, name = "metot.csv") {
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    const sample = text.slice(0, 2000);
+    const delim = (sample.split(";").length > sample.split(",").length) ? ";" : ",";
+    const rows = parseCsv(text, delim);
+    const m = { name, analytes: [], warnings: [] };
+    if (!rows.length) { m.warnings.push("Metot dosyası boş."); return m; }
+    const hdr = rows[0].map((h) => h.trim());
+    rows.slice(1).forEach((cells, k) => {
+      const r = {}; hdr.forEach((h, i) => { r[h] = (cells[i] || ""); });
+      const nm = (r.analyte || "").trim(); if (!nm) return;
+      const q1 = opt(r.quant_q1), q3 = opt(r.quant_q3);
+      if (q1 === null || q3 === null) { m.warnings.push(`Satır ${k + 2}: '${nm}' için quantifier Q1/Q3 eksik, atlandı.`); return; }
+      m.analytes.push({
+        id: (r.id || "").trim() || String(m.analytes.length + 1), name: nm, type: (r.type || "Target").trim() || "Target",
+        quantQ1: q1, quantQ3: q3, qualQ1: opt(r.qual_q1), qualQ3: opt(r.qual_q3),
+        expectedRt: opt(r.expected_rt_min), rtTol: opt(r.rt_tolerance_min), istd: (r.internal_standard || "").trim(),
+        expectedRatio: opt(r.expected_ion_ratio_pct), ratioTol: opt(r.ion_ratio_tolerance_pct), notes: (r.notes || "").trim(),
+      });
+    });
+    const names = m.analytes.map((a) => a.name);
+    [...new Set(names.filter((x, i) => names.indexOf(x) !== i))].forEach((d) =>
+      m.warnings.push(`'${d}' adı metotta birden fazla kez geçiyor; adlar benzersiz olmalı.`));
+    return m;
+  }
+  function methodToCsv(m) {
+    const f = (v) => (v === null || v === undefined ? "" : String(+v.toPrecision(6)));
+    const esc = (s) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+    const lines = [METHOD_COLUMNS.join(",")];
+    for (const a of m.analytes) lines.push([a.id, a.name, a.type, f(a.quantQ1), f(a.quantQ3), f(a.qualQ1), f(a.qualQ3),
+      f(a.expectedRt), f(a.rtTol), a.istd, f(a.expectedRatio), f(a.ratioTol), a.notes].map((v) => esc(String(v))).join(","));
+    return "﻿" + lines.join("\r\n") + "\r\n";
+  }
+  const isIstd = (a) => a.type.trim().toUpperCase() === "ISTD";
+  const quantLabel = (a) => `${a.quantQ1.toFixed(1)}>${a.quantQ3.toFixed(1)}`;
+  const qualLabel = (a) => (a.qualQ1 === null ? "" : `${a.qualQ1.toFixed(1)}>${a.qualQ3.toFixed(1)}`);
+
+  // ------------------------------------------------------------ değerlendirme
+  const DEFAULT_SETTINGS = {
+    search_window_min: 0.15, default_rt_tol_min: 0.10, qual_search_min: 0.05, qq_rt_tol_min: 0.025,
+    min_sn_detect: 3, min_sn_quant: 10, max_width_min: 0.30, max_asymmetry: 2.5, second_peak_frac: 0.5,
+    istd_dev_pct: 50, ls_area_dev_pct: 5, qual_same_bounds: false,
+  };
+  const INFO = "bilgi", WARN = "uyarı", ERROR = "hata";
+
+  function ratio(r) {
+    if (!r.quant || !r.qual || r.quant.area <= 0 || r.qual.area <= 0) return null;
+    return 100 * r.qual.area / r.quant.area;
+  }
+  const response = (r) => (!r.quant || !r.istdArea ? null : r.quant.area / r.istdArea);
+  const isManual = (r) => [r.quant, r.qual].some((p) => p && p.mode === "Manuel");
+  function status(r) {
+    if (r.markedAbsent) return "Pik yok (analist)";
+    if (r.flags.some((f) => f.level === ERROR)) return "Pik bulunamadı";
+    if (r.flags.some((f) => f.level === WARN)) return r.reviewed ? "Onaylandı (uyarılı)" : "Kontrol et";
+    return r.reviewed ? "Onaylandı" : "Uygun";
+  }
+
+  function pickTrace(file, q1, q3, expRt) {
+    if (q1 === null || q3 === null) return null;
+    const hits = findMrm(file, q1, q3);
+    if (!hits.length) return null;
+    if (expRt === null) return hits[0];
+    let inside = hits.filter((t) => t.rt[0] <= expRt && expRt <= t.rt[t.rt.length - 1]);
+    if (!inside.length) inside = hits;
+    return inside.reduce((best, t) => {
+      const d = Math.abs((t.rt[0] + t.rt[t.rt.length - 1]) / 2 - expRt);
+      return best === null || d < best[1] ? [t, d] : best;
+    }, null)[0];
+  }
+  function lsRow(file, a) {
+    const key = `${fx(a.quantQ1)}>${fx(a.quantQ3)}`;
+    const rows = file.quantResults.filter((r) => r["m/z"] === key);
+    const named = rows.filter((r) => (r.Name || "").trim() === a.name);
+    return (named[0] || rows[0] || null);
+  }
+  function qualPeak(ql, quant, s) {
+    if (s.qual_same_bounds) return integrate(ql.rt, ql.intensity, quant.start, quant.end, quant.mode);
+    const pk = detectPeak(ql.rt, ql.intensity, quant.rt, s.qual_search_min);
+    return pk && pk.area > 0 ? pk : null;
+  }
+  function evaluateAnalyte(file, a, s) {
+    const qt = pickTrace(file, a.quantQ1, a.quantQ3, a.expectedRt);
+    const ql = pickTrace(file, a.qualQ1, a.qualQ3, a.expectedRt);
+    const r = { analyte: a, quantTrace: qt, qualTrace: ql, quant: null, qual: null, flags: [],
+      reviewed: false, markedAbsent: false, lsRef: lsRow(file, a), istdArea: null };
+    if (!qt) { updateFlags(r, s); return r; }
+    let center = a.expectedRt;
+    if (center === null) { let im = 0; qt.intensity.forEach((v, i) => { if (v > qt.intensity[im]) im = i; }); center = qt.rt[im]; }
+    r.quant = detectPeak(qt.rt, qt.intensity, center, s.search_window_min);
+    if (r.quant && ql) r.qual = qualPeak(ql, r.quant, s);
+    updateFlags(r, s);
+    return r;
+  }
+  function setQuantBounds(r, start, end, s) {
+    const t = r.quantTrace;
+    r.quant = integrate(t.rt, t.intensity, start, end, "Manuel", estimateNoise(t.intensity));
+    r.reviewed = false; updateFlags(r, s);
+  }
+  function setQualBounds(r, start, end, s) {
+    const t = r.qualTrace; if (!t) return;
+    r.qual = integrate(t.rt, t.intensity, start, end, "Manuel", estimateNoise(t.intensity));
+    r.reviewed = false; updateFlags(r, s);
+  }
+  function reintegrateAuto(r, s) {
+    const t = r.quantTrace; if (!t) return;
+    const fresh = evaluateAnalyte({ traces: [t, r.qualTrace].filter(Boolean), quantResults: [] }, r.analyte, s);
+    r.quant = fresh.quant; r.qual = fresh.qual; r.reviewed = false; r.markedAbsent = false;
+    updateFlags(r, s);
+  }
+
+  function updateFlags(r, s) {
+    const a = r.analyte, q = r.quant, ql = r.qual, F = (r.flags = []);
+    const add = (level, code, message) => F.push({ level, code, message });
+    if (!r.quantTrace) { add(ERROR, "NO_TRACE", `Quant geçişi ${quantLabel(a)} dosyada yok.`); return; }
+    if (!q || (q.sn !== null && q.sn < s.min_sn_detect) || q.area <= 0) {
+      add(ERROR, "QUANT_NOT_FOUND", `Quant piki bulunamadı (S/N < ${s.min_sn_detect}).`); return;
+    }
+    const tol = a.rtTol !== null ? a.rtTol : s.default_rt_tol_min;
+    if (a.expectedRt !== null && Math.abs(q.rt - a.expectedRt) > tol)
+      add(WARN, "RT_SHIFT", `RT sapması ${sgn(q.rt - a.expectedRt, 3)} dk (tolerans ±${tol}).`);
+    if (q.sn !== null && q.sn < s.min_sn_quant) add(WARN, "LOW_SN", `Düşük S/N: ${q.sn.toFixed(1)} (< ${s.min_sn_quant}).`);
+    if (q.widthMin !== null && q.widthMin > s.max_width_min) add(WARN, "WIDE", `Geniş pik: FWHM ${q.widthMin.toFixed(3)} dk.`);
+    if (q.asymmetry !== null && q.asymmetry > s.max_asymmetry) add(WARN, "TAILING", `Kuyruklanma: asimetri ${q.asymmetry.toFixed(2)}.`);
+    if (q.secondPeakRatio !== null && q.secondPeakRatio >= s.second_peak_frac)
+      add(WARN, "SECOND_PEAK", `Arama penceresinde ikinci pik (%${Math.round(100 * q.secondPeakRatio)}): olası interferans/izomer.`);
+    if (a.qualQ1 !== null) {
+      if (!r.qualTrace) add(WARN, "NO_QUAL_TRACE", `Qual geçişi ${qualLabel(a)} dosyada yok.`);
+      else if (!ql || ql.area <= 0 || (ql.sn !== null && ql.sn < s.min_sn_detect)) add(WARN, "QUAL_NOT_FOUND", "Qual piki bulunamadı.");
+      else {
+        if (Math.abs(ql.rt - q.rt) > s.qq_rt_tol_min) add(WARN, "QQ_RT", `Quant/qual RT farkı ${sgn(ql.rt - q.rt, 3)} dk.`);
+        const rr = ratio(r);
+        if (a.expectedRatio === null || a.ratioTol === null) add(INFO, "RATIO_UNDEFINED", "Beklenen iyon oranı/tolerans metotta tanımlı değil.");
+        else if (rr !== null) {
+          const dev = 100 * (rr - a.expectedRatio) / a.expectedRatio;
+          if (Math.abs(dev) > a.ratioTol)
+            add(WARN, "RATIO_OUT", `İyon oranı %${rr.toFixed(1)}, beklenen %${a.expectedRatio} ±%${a.ratioTol} (bağıl sapma ${sgn(dev, 0)}%).`);
+        }
+      }
+    }
+    if (r.lsRef) compareLs(r, s, add);
+  }
+  const sgn = (v, d) => (v >= 0 ? "+" : "") + v.toFixed(d);
+
+  function compareLs(r, s, add) {
+    const ls = r.lsRef; const lsA = parseFloat(ls.Area), st = parseFloat(ls["Start Time"]), en = parseFloat(ls["End Time"]);
+    if (!isFinite(lsA) || !isFinite(st) || !isFinite(en)) return;
+    const t = r.quantTrace, same = integrate(t.rt, t.intensity, st, en, "LS sınırları");
+    r.lsSameBoundsArea = same.area;
+    if (lsA > 0) {
+      const dev = 100 * (same.area - lsA) / lsA;
+      if (Math.abs(dev) > s.ls_area_dev_pct) add(WARN, "LS_AREA", `LabSolutions sınırlarıyla alan farkı ${sgn(dev, 1)}%.`);
+    }
+    if (Math.abs(r.quant.start - st) > 0.02 || Math.abs(r.quant.end - en) > 0.02)
+      add(INFO, "LS_BOUNDS", `Sınırlar LabSolutions'tan farklı (LS ${st.toFixed(3)}–${en.toFixed(3)}).`);
+  }
+
+  function linkIstd(sr) {
+    for (const r of sr.results) {
+      r.istdArea = null;
+      if (r.analyte.istd) {
+        const ir = sr.results.find((x) => x.analyte.name === r.analyte.istd);
+        if (ir && ir.quant && !ir.markedAbsent) r.istdArea = ir.quant.area;
+      }
+    }
+  }
+  function evaluateSample(file, method, s) {
+    const sr = { file, results: method.analytes.map((a) => evaluateAnalyte(file, a, s)) };
+    linkIstd(sr);
+    return sr;
+  }
+  function batchIstdCheck(samples, s) {
+    if (samples.length < 3) return;
+    const names = new Set();
+    samples.forEach((sr) => sr.results.forEach((r) => { if (isIstd(r.analyte)) names.add(r.analyte.name); }));
+    for (const name of names) {
+      const rs = samples.map((sr) => sr.results.find((r) => r.analyte.name === name));
+      const areas = rs.filter((r) => r && r.quant && r.quant.area > 0).map((r) => r.quant.area);
+      if (areas.length < 3) continue;
+      const med = median(areas);
+      for (const r of rs) {
+        if (!r || !r.quant) continue;
+        r.flags = r.flags.filter((f) => f.code !== "ISTD_DEV");
+        const dev = 100 * (r.quant.area - med) / med;
+        if (Math.abs(dev) > s.istd_dev_pct) r.flags.push({ level: WARN, code: "ISTD_DEV", message: `ISTD alanı seri medyanından ${sgn(dev, 0)}% sapmış.` });
+      }
+    }
+  }
+
+  const api = {
+    parseNumber, readLabSolutions, findMrm, transitionOf, integrate, detectPeak, estimateNoise,
+    loadMethod, methodToCsv, isIstd, quantLabel, qualLabel, DEFAULT_SETTINGS, ratio, response, isManual,
+    status, evaluateSample, evaluateAnalyte, updateFlags, setQuantBounds, setQualBounds, reintegrateAuto,
+    linkIstd, batchIstdCheck, median, interp,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.LCMSCore = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

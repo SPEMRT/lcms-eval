@@ -68,6 +68,7 @@ class SettingsDialog(QDialog):
         "ratio_reference_mode": "Referans oran",
         "ratio_rsd_warn_pct": "Kalibratör oran RSD uyarı eşiği (%)",
         "qualifier_rule": "Birden fazla qualifier kuralı",
+        "max_background_ratio": "Yüksek arka plan eşiği (baseline / pik yüksekliği)",
     }
 
     def __init__(self, settings: Settings, parent=None):

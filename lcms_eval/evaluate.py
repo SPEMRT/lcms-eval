@@ -39,6 +39,7 @@ class Settings:
     ratio_reference_mode: str = "calibrator_mean"  # calibrator_mean | fixed
     ratio_rsd_warn_pct: float = 20.0    # kalibratör oranlarının RSD uyarı eşiği
     qualifier_rule: str = "all"         # birden fazla qualifier: all | any
+    max_background_ratio: float = 1.0   # baseline / pik yüksekliği üst sınırı (yüksek arka plan uyarısı)
 
 
 @dataclass
@@ -193,16 +194,28 @@ def update_flags(res: AnalyteResult, s: Settings) -> None:
     if q.second_peak_ratio is not None and q.second_peak_ratio >= s.second_peak_frac:
         F.append(Flag(WARN, "SECOND_PEAK",
                       f"Arama penceresinde ikinci pik (%{100 * q.second_peak_ratio:.0f}): olası interferans/izomer."))
+    _background_flag(F, "Quant", q, s)
     if a.qual_q1 is not None:
         if res.qual_trace is None:
             F.append(Flag(WARN, "NO_QUAL_TRACE", f"Qual geçişi {a.qual_label} dosyada yok."))
         elif ql is None or ql.area <= 0 or (ql.sn is not None and ql.sn < s.min_sn_detect):
             F.append(Flag(WARN, "QUAL_NOT_FOUND", "Qual piki bulunamadı."))
         else:
+            _background_flag(F, "Qual", ql, s)
             if abs(ql.rt - q.rt) > s.qq_rt_tol_min:
                 F.append(Flag(WARN, "QQ_RT", f"Quant/qual RT farkı {ql.rt - q.rt:+.3f} dk."))
     if res.ls_ref and q is not None:
         _compare_ls(res, s)
+
+
+def _background_flag(F: list, name: str, p: Peak, s: Settings) -> None:
+    if p is None or p.height <= 0:
+        return
+    bg = (p.base_start + p.base_end) / 2.0
+    if bg / p.height > s.max_background_ratio:
+        F.append(Flag(WARN, "HIGH_BACKGROUND",
+                      f"{name} pikinde yüksek arka plan: baseline pik yüksekliğinin {bg / p.height:.1f} katı; "
+                      "alan ve iyon oranı integrasyon sınırlarına duyarlı."))
 
 
 def _compare_ls(res: AnalyteResult, s: Settings) -> None:
@@ -222,16 +235,16 @@ def _compare_ls(res: AnalyteResult, s: Settings) -> None:
                               f"Sınırlar LabSolutions'tan farklı (LS {ls_start:.3f}–{ls_end:.3f})."))
 
 
-SAMPLE_TYPES = {"cal": "Kalibratör", "qc": "QC", "sample": "Numune", "blank": "Blank", "zero": "Sıfır kalibratör"}
+SAMPLE_TYPES = {"cal": "Kalibratör", "qc": "QC / Spike", "sample": "Numune", "blank": "Blank", "zero": "Sıfır kalibratör"}
 
 
 def guess_sample_type(name: str) -> str:
     n = name.lower()
-    if re.search(r"blank|bo[sş]\b|bo[sş]_|matriks bo", n):
+    if re.search(r"blank|\bblk|bo[sş]\b|bo[sş]_|matriks bo", n):
         return "blank"
     if re.search(r"zero|s[iı]f[iı]r|\b0 ?ppb", n):
         return "zero"
-    if re.search(r"\bqc", n):
+    if re.search(r"\bqc|spike|\bspk|fortif|katk[iı]l", n):
         return "qc"
     if re.search(r"kal[ib]|kalib|\bcal|std|standart", n):
         return "cal"
@@ -326,7 +339,8 @@ def _usable_for_reference(r: AnalyteResult) -> bool:
             and not any(f.code in ("QUAL_NOT_FOUND", "NO_QUAL_TRACE") for f in r.flags))
 
 
-ION_CODES = ("ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL", "ION_RATIO_FEW_CAL")
+ION_CODES = ("ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL", "ION_RATIO_FEW_CAL",
+             "ION_RATIO_MATRIX", "BLANK_SIGNAL")
 
 
 def apply_ion_ratio(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.Reference]:
@@ -378,9 +392,69 @@ def apply_ion_ratio(samples: list[SampleResult], s: Settings) -> dict[str, ir_mo
     return refs
 
 
+def _found(r: AnalyteResult) -> bool:
+    return r.quant is not None and not r.marked_absent and not any(f.level == ERROR for f in r.flags)
+
+
+def matrix_summary(samples: list[SampleResult]) -> list[dict]:
+    """Analit başına: MeOH (kalibratör) referansı, spike/QC oranları ve kararları, blank sinyali."""
+    rows = []
+    if not samples:
+        return rows
+    qcs = [sr for sr in samples if sr.sample_type == "qc"]
+    blanks = [sr for sr in samples if sr.sample_type == "blank"]
+    for r0 in samples[0].results:
+        a = r0.analyte
+        qc_res = [(sr, sr.get(a.name)) for sr in qcs]
+        bl_res = [(sr, sr.get(a.name)) for sr in blanks]
+        qc_area = [r.quant.area for _, r in qc_res if r is not None and _found(r)]
+        bl_area = [r.quant.area for _, r in bl_res if r is not None and _found(r)]
+        decisions = [r.ion_decision for _, r in qc_res if r is not None and r.ion_decision]
+        blank_pct = (100.0 * max(bl_area) / (sum(qc_area) / len(qc_area))) if (bl_area and qc_area) else None
+        notes = []
+        if a.qual_q1 is not None and "FAIL" in decisions:
+            notes.append("spike'ta iyon oranı FAIL: matriks oranı etkiliyor")
+        elif a.qual_q1 is not None and qc_area and "NA" in decisions:
+            notes.append("spike'ta iyon oranı değerlendirilemedi (NA)")
+        if qcs and not qc_area:
+            notes.append("spike'ta pik bulunamadı")
+        if bl_area:
+            notes.append("blank'ta sinyal" + (f" (spike alanının %{blank_pct:.0f}'i)" if blank_pct is not None else ""))
+        if not notes and qcs:
+            notes.append("uygun")
+        rows.append(dict(
+            analyte=a.name, is_istd=a.is_istd, has_qual=a.qual_q1 is not None,
+            reference=r0.ion_ref.value if r0.ion_ref else None, ref_n=r0.ion_ref.n if r0.ion_ref else 0,
+            qc=[(sr.sample.sample_name, r.ratio if r is not None else None, r.ion_decision if r is not None else "",
+                 r.ion.deviation if (r is not None and r.ion) else None) for sr, r in qc_res],
+            blank=[(sr.sample.sample_name, r.quant.area if (r is not None and _found(r)) else None,
+                    r.quant.sn if (r is not None and _found(r)) else None) for sr, r in bl_res],
+            blank_pct=blank_pct, matrix_fail="FAIL" in decisions, note="; ".join(notes)))
+    return rows
+
+
+def apply_matrix_checks(samples: list[SampleResult], s: Settings) -> None:
+    rows = {row["analyte"]: row for row in matrix_summary(samples)}
+    for sr in samples:
+        for r in sr.results:
+            row = rows.get(r.analyte.name)
+            if row is None:
+                continue
+            if sr.sample_type == "blank" and _found(r) and not r.analyte.is_istd:
+                r.flags.append(Flag(WARN, "BLANK_SIGNAL",
+                                    f"Blank'ta pik: alan {r.quant.area:,.0f}, S/N {r.quant.sn or 0:.0f} "
+                                    "(matriks interferansı veya taşınma olabilir).".replace(",", " ")))
+            if sr.sample_type == "sample" and row["matrix_fail"] and r.ion_decision == "FAIL":
+                r.flags.append(Flag(INFO, "ION_RATIO_MATRIX",
+                                    "Bu analit spike'lı matrikste de iyon oranı FAIL verdi; FAIL matriks etkisinden "
+                                    "kaynaklanıyor olabilir (Seri özeti → Matriks kontrolü)."))
+
+
 def refresh_batch(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.Reference]:
-    """Seri düzeyindeki tüm kontrolleri yeniler: ISTD bağlantısı, ISTD sapması, iyon oranı."""
+    """Seri düzeyindeki tüm kontrolleri yeniler: ISTD bağlantısı, ISTD sapması, iyon oranı, matriks."""
     for sr in samples:
         link_istd(sr)
     batch_istd_check(samples, s)
-    return apply_ion_ratio(samples, s)
+    refs = apply_ion_ratio(samples, s)
+    apply_matrix_checks(samples, s)
+    return refs

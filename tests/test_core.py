@@ -151,3 +151,20 @@ def test_batch_ion_ratio_with_real_files():
         sr.sample_type = "sample"         # kalibratör yoksa: NA + uyarı
     refresh_batch(srs, Settings())
     assert fent[0].ion_decision == "NA" and any(f.code == "ION_RATIO_NO_REF" for f in fent[0].flags)
+
+
+def test_matrix_checks_spike_and_blank():
+    from lcms_eval.evaluate import guess_sample_type, matrix_summary, refresh_batch
+    assert guess_sample_type("atik su spike 0.5 ppb") == "qc"
+    assert guess_sample_type("Blank atık su") == "blank"
+    m = load_method(METHOD)
+    files = sorted((ROOT / "sample_data").glob("*.txt"))
+    srs = [evaluate_sample(read_labsolutions_txt(f), m, Settings()) for f in files]
+    srs[3].sample_type = "qc"              # MCX (spike'lı matriks)
+    srs[2].sample_type = "blank"           # yalnız test için
+    refresh_batch(srs, Settings())
+    rows = {r["analyte"]: r for r in matrix_summary(srs)}
+    assert rows["Fentanyl"]["matrix_fail"] and "FAIL" in rows["Fentanyl"]["note"]
+    assert rows["Metonitazene"]["note"].startswith("uygun") or "blank" in rows["Metonitazene"]["note"]
+    assert any(f.code == "BLANK_SIGNAL" for f in srs[2].get("Fentanyl").flags)
+    assert any(f.code == "HIGH_BACKGROUND" for f in srs[3].get("Fentanyl").flags)

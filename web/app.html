@@ -206,6 +206,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     <div class="tbl-wrap" style="max-height: 60vh"><table class="matrix" id="matrix"></table></div>
     <div class="tbl-tools"><b>İyon oranı referansları</b><span class="cnt" id="refsNote"></span></div>
     <div class="tbl-wrap refs" style="max-height: 60vh"><table id="refsTable"></table></div>
+    <div class="tbl-tools"><b>Matriks kontrolü</b><span class="cnt" id="mxNote"></span></div>
+    <div class="tbl-wrap refs" style="max-height: 60vh"><table id="mxTable"></table></div>
   </section>
 
   <!-- Metot -->
@@ -238,6 +240,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <p><b>3.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin.</p>
       <p><b>4.</b> <kbd>↑</kbd> <kbd>↓</kbd> analitler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer. Yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = onaylandı, gri = pik yok.</p>
       <p><b>Hesap:</b> alan = başlangıç–bitiş arası doğrusal baseline üzerinde trapez integral, birim intensity × saniye (LabSolutions ile aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi soldaki panelden değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
+      <p><b>Matriks:</b> MeOH kalibratörleri referansı belirler. Spike'lı matriks numunelerini <b>QC / Spike</b>, analitsiz matriksi <b>Blank</b> olarak işaretleyin. Seri özeti → Matriks kontrolü, her analit için spike oranının kalibratör referansına uyup uymadığını ve blank'ta sinyal olup olmadığını gösterir. Spike'ta da FAIL olan analitlerde numune FAIL'lerine "matriks etkisi olabilir" notu eklenir. Pik, kendi yüksekliğinden yüksek bir arka planın üstündeyse "yüksek arka plan" uyarısı çıkar.</p>
       <p class="disclaimer">Uyarılar yalnızca analist incelemesini yönlendirir; valide metot veya laboratuvar kararının yerine geçmez. Metot dosyası TASLAK ise geçişler ve beklenen değerler doğrulanmalıdır.</p>
     </div>
   </section>
@@ -703,7 +706,23 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     showTab("review"); renderSamples(); state.cur = r; renderTable(); selectResult(r, true);
   });
   $("matrixMode").addEventListener("change", renderMatrix);
+  function renderMatrixCheck() {
+    const t = $("mxTable"); if (!t || $("view-batch").hidden) return;
+    const nq = state.samples.filter((sr) => sr.sampleType === "qc").length, nb = state.samples.filter((sr) => sr.sampleType === "blank").length;
+    $("mxNote").textContent = `${nq} spike/QC · ${nb} blank` + (nq + nb ? "" : " — soldaki panelden numune tipini 'QC / Spike' veya 'Blank' yapın");
+    if (!state.samples.length || !(nq + nb)) { t.innerHTML = ""; return; }
+    let h = "<thead><tr><th>Analit</th><th class='n'>Kalibratör ref. %</th><th>Spike/QC oranı % (karar, sapma)</th><th>Blank quant alanı</th><th class='n'>Blank / spike %</th><th>Değerlendirme</th></tr></thead><tbody>";
+    for (const row of C.matrixSummary(state.samples)) {
+      if (row.isIstd) continue;
+      const qc = row.qc.map(([n, v, d, dv]) => `${v === null ? "—" : v.toFixed(1)} ${d ? `<span class="dec dec-${d}">${d}</span>` : ""}${dv !== null ? " " + (dv >= 0 ? "+" : "") + dv.toFixed(0) + "%" : ""}`).join("<br>");
+      const bl = row.blank.map(([n, ar]) => (ar === null ? "pik yok" : fmtInt(ar))).join("<br>");
+      const cls = /FAIL|bulunamadı|NA/.test(row.note) ? "st-warn" : /blank/.test(row.note) ? "st-warn" : row.note === "uygun" ? "st-ok" : "";
+      h += `<tr><td>${esc(row.analyte)}</td><td class="n">${fmt(row.reference, 1)}</td><td class="n">${qc}</td><td class="n">${bl}</td><td class="n">${fmt(row.blankPct, 0)}</td><td class="fl"><span class="pill ${cls}">${esc(row.note)}</span></td></tr>`;
+    }
+    t.innerHTML = h + "</tbody>";
+  }
   function renderRefs() {
+    renderMatrixCheck();
     const t = $("refsTable"); if (!t || $("view-batch").hidden) return;
     if (!state.samples.length || !state.method) { t.innerHTML = ""; $("refsNote").textContent = ""; return; }
     const ncal = state.samples.filter((sr) => sr.sampleType === "cal").length;
@@ -774,6 +793,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     istd_dev_pct: "ISTD alan sapması eşiği (%)", ls_area_dev_pct: "LabSolutions alan farkı eşiği (%)", qual_same_bounds: "Qual'ı quant sınırlarıyla entegre et",
     ratio_tolerance_pct: "İyon oranı toleransı (göreli ±%)", ratio_tolerance_mode: "Tolerans modu", ratio_basis: "İyon oranı bazı",
     ratio_reference_mode: "Referans oran", ratio_rsd_warn_pct: "Kalibratör oran RSD uyarı eşiği (%)", qualifier_rule: "Birden fazla qualifier kuralı",
+    max_background_ratio: "Yüksek arka plan eşiği (baseline / pik yüksekliği)",
   };
   const SCHOICES = {
     ratio_tolerance_mode: [["fixed", "Sabit (göreli ±%)"], ["tiered", "Kademeli (2002/657/EC)"]],
@@ -844,6 +864,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         cfg.toleranceMode === "tiered" ? "kademeli" : +(cfg.tolerance * 100).toFixed(1), cfg.excludeCalLevels.join("|"), ref ? ref.excluded.join("; ") : ""]);
     });
     X.utils.book_append_sheet(wb, sheet(refRows), "İyon oranı referansları");
+    const mxRows = [["Analit", "Kalibratör referansı %", "n kal.", "Spike/QC oranları % (karar, sapma)", "Blank quant alanı", "Blank / spike alan %", "Değerlendirme"]];
+    C.matrixSummary(state.samples).filter((row) => !row.isIstd).forEach((row) => mxRows.push([row.analyte, rn(row.reference, 1), row.refN,
+      row.qc.map(([n, v, d, dv]) => `${n}: ${v === null ? "—" : v.toFixed(1)} (${d || "—"}${dv !== null ? ", " + (dv >= 0 ? "+" : "") + dv.toFixed(0) + "%" : ""})`).join("; "),
+      row.blank.map(([n, ar]) => `${n}: ${ar === null ? "pik yok" : Math.round(ar)}`).join("; "), rn(row.blankPct, 1), row.note]));
+    X.utils.book_append_sheet(wb, sheet(mxRows), "Matriks kontrolü");
     const now = new Date();
     X.utils.book_append_sheet(wb, sheet([["Program", "LCMS Eval (tarayıcı) 0.1"], ["Tarih", now.toLocaleString("tr-TR")], ["Metot", state.method.name],
       ["Alan birimi", "intensity x saniye (LabSolutions uyumlu, doğrusal baseline)"], ["İyon oranı", "Qual / Quant x 100; referans = serideki kalibratörlerin ortalaması (veya sabit); göreli tolerans; karar PASS / FAIL / NA"],

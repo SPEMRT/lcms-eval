@@ -319,7 +319,7 @@
     min_sn_detect: 3, min_sn_quant: 10, max_width_min: 0.30, max_asymmetry: 2.5, second_peak_frac: 0.5,
     istd_dev_pct: 50, ls_area_dev_pct: 5, qual_same_bounds: false,
     ratio_tolerance_pct: 30, ratio_tolerance_mode: "fixed", ratio_basis: "area", ratio_reference_mode: "calibrator_mean",
-    ratio_rsd_warn_pct: 20, qualifier_rule: "all",
+    ratio_rsd_warn_pct: 20, qualifier_rule: "all", max_background_ratio: 1.0,
   };
   const INFO = "bilgi", WARN = "uyarı", ERROR = "hata";
 
@@ -406,10 +406,12 @@
     if (q.asymmetry !== null && q.asymmetry > s.max_asymmetry) add(WARN, "TAILING", `Kuyruklanma: asimetri ${q.asymmetry.toFixed(2)}.`);
     if (q.secondPeakRatio !== null && q.secondPeakRatio >= s.second_peak_frac)
       add(WARN, "SECOND_PEAK", `Arama penceresinde ikinci pik (%${Math.round(100 * q.secondPeakRatio)}): olası interferans/izomer.`);
+    backgroundFlag(add, "Quant", q, s);
     if (a.qualQ1 !== null) {
       if (!r.qualTrace) add(WARN, "NO_QUAL_TRACE", `Qual geçişi ${qualLabel(a)} dosyada yok.`);
       else if (!ql || ql.area <= 0 || (ql.sn !== null && ql.sn < s.min_sn_detect)) add(WARN, "QUAL_NOT_FOUND", "Qual piki bulunamadı.");
       else {
+        backgroundFlag(add, "Qual", ql, s);
         if (Math.abs(ql.rt - q.rt) > s.qq_rt_tol_min) add(WARN, "QQ_RT", `Quant/qual RT farkı ${sgn(ql.rt - q.rt, 3)} dk.`);
       }
     }
@@ -417,6 +419,12 @@
   }
   const sgn = (v, d) => (v >= 0 ? "+" : "") + v.toFixed(d);
 
+  function backgroundFlag(add, name, p, s) {
+    if (!p || p.height <= 0) return;
+    const bg = (p.baseStart + p.baseEnd) / 2;
+    if (bg / p.height > s.max_background_ratio)
+      add(WARN, "HIGH_BACKGROUND", `${name} pikinde yüksek arka plan: baseline pik yüksekliğinin ${(bg / p.height).toFixed(1)} katı; alan ve iyon oranı integrasyon sınırlarına duyarlı.`);
+  }
   function compareLs(r, s, add) {
     const ls = r.lsRef; const lsA = parseFloat(ls.Area), st = parseFloat(ls["Start Time"]), en = parseFloat(ls["End Time"]);
     if (!isFinite(lsA) || !isFinite(st) || !isFinite(en)) return;
@@ -509,12 +517,12 @@
     return { computeRatio, tieredTolerance, computeReference, judge, combine, normLevel };
   })();
 
-  const SAMPLE_TYPES = { cal: "Kalibratör", qc: "QC", sample: "Numune", blank: "Blank", zero: "Sıfır kalibratör" };
+  const SAMPLE_TYPES = { cal: "Kalibratör", qc: "QC / Spike", sample: "Numune", blank: "Blank", zero: "Sıfır kalibratör" };
   function guessSampleType(name) {
     const n = name.toLowerCase();
-    if (/blank|bo[sş](\b|_)|matriks bo/.test(n)) return "blank";
+    if (/blank|\bblk|bo[sş](\b|_)|matriks bo/.test(n)) return "blank";
     if (/zero|s[iı]f[iı]r|\b0 ?ppb/.test(n)) return "zero";
-    if (/\bqc/.test(n)) return "qc";
+    if (/\bqc|spike|\bspk|fortif|katk[iı]l/.test(n)) return "qc";
     if (/kal[ib]|kalib|\bcal|std|standart/.test(n)) return "cal";
     return "sample";
   }
@@ -528,7 +536,7 @@
       fixedReference: a.expectedRatio, excludeCalLevels: (a.excludeCalLevels || []).slice(),
       toleranceMode: a.ratioTolMode || s.ratio_tolerance_mode, tolerance: tol / 100, qualifierRule: s.qualifier_rule };
   }
-  const ION_CODES = ["ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL", "ION_RATIO_FEW_CAL"];
+  const ION_CODES = ["ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL", "ION_RATIO_FEW_CAL", "ION_RATIO_MATRIX", "BLANK_SIGNAL"];
   const usableForRef = (r) => !r.markedAbsent && r.quant && r.qual && !r.flags.some((f) => f.level === ERROR) &&
     !r.flags.some((f) => f.code === "QUAL_NOT_FOUND" || f.code === "NO_QUAL_TRACE");
   function applyIonRatio(samples, s) {
@@ -562,17 +570,55 @@
     }
     return refs;
   }
+  const foundPeak = (r) => r.quant && !r.markedAbsent && !r.flags.some((f) => f.level === ERROR);
+  function matrixSummary(samples) {
+    const rows = []; if (!samples.length) return rows;
+    const qcs = samples.filter((sr) => sr.sampleType === "qc"), blanks = samples.filter((sr) => sr.sampleType === "blank");
+    const get = (sr, n) => sr.results.find((r) => r.analyte.name === n);
+    for (const r0 of samples[0].results) {
+      const a = r0.analyte;
+      const qcRes = qcs.map((sr) => [sr, get(sr, a.name)]), blRes = blanks.map((sr) => [sr, get(sr, a.name)]);
+      const qcArea = qcRes.filter(([, r]) => r && foundPeak(r)).map(([, r]) => r.quant.area);
+      const blArea = blRes.filter(([, r]) => r && foundPeak(r)).map(([, r]) => r.quant.area);
+      const decisions = qcRes.filter(([, r]) => r && ionDecision(r)).map(([, r]) => ionDecision(r));
+      const blankPct = blArea.length && qcArea.length ? 100 * Math.max(...blArea) / (qcArea.reduce((x, y) => x + y, 0) / qcArea.length) : null;
+      const notes = [];
+      if (a.qualQ1 !== null && decisions.includes("FAIL")) notes.push("spike'ta iyon oranı FAIL: matriks oranı etkiliyor");
+      else if (a.qualQ1 !== null && qcArea.length && decisions.includes("NA")) notes.push("spike'ta iyon oranı değerlendirilemedi (NA)");
+      if (qcs.length && !qcArea.length) notes.push("spike'ta pik bulunamadı");
+      if (blArea.length) notes.push("blank'ta sinyal" + (blankPct !== null ? ` (spike alanının %${Math.round(blankPct)}'i)` : ""));
+      if (!notes.length && qcs.length) notes.push("uygun");
+      rows.push({ analyte: a.name, isIstd: isIstd(a), hasQual: a.qualQ1 !== null,
+        reference: r0.ionRef ? r0.ionRef.value : null, refN: r0.ionRef ? r0.ionRef.n : 0,
+        qc: qcRes.map(([sr, r]) => [sr.file.sampleName, r ? ratio(r) : null, r ? ionDecision(r) : "", r && r.ion ? r.ion.deviation : null]),
+        blank: blRes.map(([sr, r]) => [sr.file.sampleName, r && foundPeak(r) ? r.quant.area : null, r && foundPeak(r) ? r.quant.sn : null]),
+        blankPct, matrixFail: decisions.includes("FAIL"), note: notes.join("; ") });
+    }
+    return rows;
+  }
+  function applyMatrixChecks(samples) {
+    const rows = {}; matrixSummary(samples).forEach((row) => { rows[row.analyte] = row; });
+    for (const sr of samples) for (const r of sr.results) {
+      const row = rows[r.analyte.name]; if (!row) continue;
+      if (sr.sampleType === "blank" && foundPeak(r) && !isIstd(r.analyte))
+        r.flags.push({ level: WARN, code: "BLANK_SIGNAL", message: `Blank'ta pik: alan ${Math.round(r.quant.area).toLocaleString("en-US").replace(/,/g, " ")}, S/N ${(r.quant.sn || 0).toFixed(0)} (matriks interferansı veya taşınma olabilir).` });
+      if (sr.sampleType === "sample" && row.matrixFail && ionDecision(r) === "FAIL")
+        r.flags.push({ level: INFO, code: "ION_RATIO_MATRIX", message: "Bu analit spike'lı matrikste de iyon oranı FAIL verdi; FAIL matriks etkisinden kaynaklanıyor olabilir (Seri özeti → Matriks kontrolü)." });
+    }
+  }
   function refreshBatch(samples, s) {
     samples.forEach(linkIstd);
     batchIstdCheck(samples, s);
-    return applyIonRatio(samples, s);
+    const refs = applyIonRatio(samples, s);
+    applyMatrixChecks(samples);
+    return refs;
   }
   const api = {
     parseNumber, readLabSolutions, findMrm, transitionOf, integrate, detectPeak, estimateNoise,
     loadMethod, methodToCsv, isIstd, quantLabel, qualLabel, DEFAULT_SETTINGS, ratio, response, isManual,
     status, evaluateSample, evaluateAnalyte, updateFlags, setQuantBounds, setQualBounds, reintegrateAuto,
     linkIstd, batchIstdCheck, median, interp, IR, SAMPLE_TYPES, guessSampleType, guessLevel, ratioConfig,
-    applyIonRatio, refreshBatch, ionDecision,
+    applyIonRatio, refreshBatch, ionDecision, matrixSummary,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LCMSCore = api;

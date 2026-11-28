@@ -182,12 +182,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         </div>
         <div class="legend" id="legend"></div>
         <div class="canvas-box"><canvas id="chart" aria-label="Kromatogram"></canvas></div>
-        <div class="chart-hint">Kenar çizgilerini sürükleyerek başlangıç/bitişi değiştirin · tekerlek: yakınlaştır · çift tık: görünümü sıfırla · turuncu kesikli bant: referans oran ±tolerans ile beklenen qualifier</div>
+        <div class="chart-hint">Mavi kenar çizgilerini sürükleyerek başlangıç/bitişi değiştirin (tek pencere: qualifier'a da uygulanır) · tekerlek: yakınlaştır · çift tık: görünümü sıfırla · turuncu kesikli bant: referans oran ±tolerans ile beklenen qualifier</div>
         <div class="toolrow">
           <label><input type="checkbox" id="scaleQual"> Qual'ı quant yüksekliğine ölçekle (yalnız görsel)</label>
           <label><input type="checkbox" id="showBand" checked> Beklenen qual aralığı</label>
           <button id="btnAuto">Otomatik entegre et</button>
-          <button id="btnQualQuant">Qual sınırı = Quant</button>
           <button id="btnAbsent">Pik yok</button>
           <button id="btnApprove" class="primary">Onayla ve sonraki <kbd>Enter</kbd></button>
         </div>
@@ -249,7 +248,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <p><b>2.</b> TXT dosyalarını <i>TXT yükle</i> ile seçin veya sayfaya sürükleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
       <p><b>3.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin.</p>
       <p><b>4.</b> <kbd>↑</kbd> <kbd>↓</kbd> analitler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer. Yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = onaylandı, gri = pik yok.</p>
-      <p><b>Hesap:</b> alan = başlangıç–bitiş arası doğrusal baseline üzerinde trapez integral, birim intensity × saniye (LabSolutions ile aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi soldaki panelden değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
+      <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; apeks yüksekliğinin %3'ünün altına inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
+      <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi soldaki panelden değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
       <p><b>Matriks:</b> MeOH kalibratörleri referansı belirler. Spike'lı matriks numunelerini <b>QC / Spike</b>, analitsiz matriksi <b>Blank</b> olarak işaretleyin. Seri özeti → Matriks kontrolü, her analit için spike oranının kalibratör referansına uyup uymadığını ve blank'ta sinyal olup olmadığını gösterir. Spike'ta da FAIL olan analitlerde numune FAIL'lerine "matriks etkisi olabilir" notu eklenir. Pik, kendi yüksekliğinden yüksek bir arka planın üstündeyse "yüksek arka plan" uyarısı çıkar.</p>
       <p class="disclaimer">Uyarılar yalnızca analist incelemesini yönlendirir; valide metot veya laboratuvar kararının yerine geçmez. Metot dosyası TASLAK ise geçişler ve beklenen değerler doğrulanmalıdır.</p>
     </div>
@@ -570,7 +570,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     // sürüklenebilir sınırlar
     if (!r.markedAbsent) {
       if (r.quant) { vline(r.quant.start, cq, [], 2); vline(r.quant.end, cq, [], 2); handle(X(r.quant.start), cq); handle(X(r.quant.end), cq); }
-      if (lt && r.qual) { vline(r.qual.start, cl, [5, 4], 2); vline(r.qual.end, cl, [5, 4], 2); handle(X(r.qual.start), cl, true); handle(X(r.qual.end), cl, true); }
+      if (lt && r.qual) { vline(r.qual.start, cl, [4, 6], 1); vline(r.qual.end, cl, [4, 6], 1); }   // aynı pencere (tek pencere)
     }
     ctx.restore();
     function handle(px, color, low) { const y = low ? H - PAD.b - 14 : PAD.t + 14; ctx.fillStyle = color; ctx.fillRect(px - 4, y - 9, 8, 18); }
@@ -593,7 +593,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     const pk = (p) => !p || r.markedAbsent ? '<span class="v">pik yok</span>' :
       `<span class="v">RT ${p.rt.toFixed(3)} · ${p.start.toFixed(3)}–${p.end.toFixed(3)} dk</span>` +
       `<span class="big">${fmtInt(p.area)}</span>` +
-      `<span class="v">yükseklik ${fmtInt(p.height)} · S/N ${fmt(p.sn, 0)} · FWHM ${fmt(p.widthMin)} · asim. ${fmt(p.asymmetry, 2)} · ${p.mode}</span>`;
+      `<span class="v">yükseklik ${fmtInt(p.height)} · S/N ${fmt(p.sn, 0)} · FWHM ${fmt(p.widthMin)} · USP T ${fmt(p.tailing, 2)} · baz: ${p.baselineMode === "zero" ? "sıfır" : "doğrusal"} · ${p.mode}</span>`;
     const a = r.analyte, rr = r.markedAbsent ? null : C.ratio(r);
     let h = `<div class="ro q"><span class="t">Quantifier ${esc(C.quantLabel(a))}</span>${pk(r.quant)}</div>`;
     if (a.qualQ1 !== null) {
@@ -613,7 +613,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
           `<div class="ref" style="left:${P(j.reference)}"></div><div class="mark ${j.decision}" style="left:${P(rr)}"></div>` +
           `<span class="lbl" style="left:${P(j.low)}">${j.low.toFixed(1)}</span><span class="lbl" style="left:${P(j.high)}">${j.high.toFixed(1)}</span></div>`;
       }
-      h += `<div class="ro"><span class="t">İyon oranı (qual/quant, ${r.ratioBasis === "height" ? "yükseklik" : "alan"}) ${decPill(r)}</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span>${gauge}${calc}<span class="v">${exp}</span>${lim}</div>`;
+      const hrr = C.heightRatio(r), arr = C.areaRatio(r);
+      const hline = hrr !== null && arr !== null ? `<span class="v">yükseklik oranı (kontrol) %${hrr.toFixed(1)} · alan/yükseklik farkı %${Math.round(100 * Math.abs(arr - hrr) / ((arr + hrr) / 2))}</span>` : "";
+      h += `<div class="ro"><span class="t">İyon oranı (qual/quant, ${r.ratioBasis === "height" ? "yükseklik" : "alan"}) ${decPill(r)}</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span>${gauge}${calc}<span class="v">${exp}</span>${lim}${hline}</div>`;
     }
     if (!C.isIstd(a)) {
       const ir = r.istdResult;
@@ -648,7 +650,6 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     const r = state.cur, v = state.view; if (!r || !v || r.markedAbsent) return null;
     const H = cv.clientHeight, cands = [];
     if (r.quant) cands.push(["qs", r.quant.start], ["qe", r.quant.end]);
-    if (r.qual && r.qualTrace) cands.push(["ls", r.qual.start], ["le", r.qual.end]);
     let best = null;
     for (const [k, x] of cands) {
       let d = Math.abs(v.X(x) - px);
@@ -665,12 +666,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     if (state.drag[0] === "q") {
       const [a, b] = state.drag === "qs" ? [x, r.quant.end] : [r.quant.start, x];
       if (b - a < 0.005) return;
-      C.setQuantBounds(r, a, b, s);
-      if (s.qual_same_bounds && r.qualTrace) C.setQualBounds(r, a, b, s);
-    } else {
-      const [a, b] = state.drag === "ls" ? [x, r.qual.end] : [r.qual.start, x];
-      if (b - a < 0.005) return;
-      C.setQualBounds(r, a, b, s);
+      C.setQuantBounds(r, a, b, s);   // qualifier'a da aynı pencere uygulanır
     }
     afterEdit(false);
   });
@@ -695,7 +691,6 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     if (full) { renderMatrix(); renderRefs(); if (!$("view-method").hidden) renderMethod(); }
   }
   $("btnAuto").addEventListener("click", () => { if (state.cur) { C.reintegrateAuto(state.cur, state.settings); afterEdit(true); drawChart(true); } });
-  $("btnQualQuant").addEventListener("click", () => { const r = state.cur; if (r && r.quant && r.qualTrace) { C.setQualBounds(r, r.quant.start, r.quant.end, state.settings); afterEdit(true); } });
   $("btnAbsent").addEventListener("click", () => { if (state.cur) { state.cur.markedAbsent = !state.cur.markedAbsent; afterEdit(true); } });
   $("btnApprove").addEventListener("click", approveNext);
   function approveNext() {
@@ -779,23 +774,29 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   }
 
   // ---------------------------------------------------------------- metot
-  const MFIELDS = [["expectedRt", "Bekl. RT"], ["rtTol", "RT tol. ±"], ["expectedRatio", "Sabit ref. oran %"], ["ratioTol", "Oran tol. ±%"]];
+  const MFIELDS = [["expectedRt", "Bekl. RT"], ["rtTol", "RT tol. ±"], ["searchWindowMin", "Arama ±dk"], ["boundaryPct", "Sınır %"],
+    ["expectedRatio", "Sabit ref. oran %"], ["ratioTol", "Oran tol. ±%"]];
   const MSELECTS = [["ratioRefMode", "Referans", [["", "varsayılan"], ["calibrator_mean", "kalibratör ort."], ["fixed", "sabit"]]],
     ["ratioTolMode", "Tol. modu", [["", "varsayılan"], ["fixed", "sabit"], ["tiered", "kademeli"]]],
-    ["ratioBasis", "Baz", [["", "varsayılan"], ["area", "alan"], ["height", "yükseklik"]]]];
+    ["ratioBasis", "Oran bazı", [["", "varsayılan"], ["area", "alan"], ["height", "yükseklik"]]]];
+  const MINT = [["baselineMode", "Baz çizgisi", [["", "varsayılan"], ["linear", "doğrusal"], ["zero", "sıfır"]]],
+    ["smoothingPoints", "Yumuşatma", [["", "varsayılan"], ["0", "kapalı"], ["5", "SG 5"], ["7", "SG 7"]]]];
   function renderMethod() {
     const m = state.method, t = $("methodTable"); if (!m) { t.innerHTML = ""; return; }
     let h = "<thead><tr><th>Analit</th><th>Tip</th><th>Quant</th><th>Qual</th>" + MFIELDS.map(([, l]) => `<th>${l}</th>`).join("") +
-      MSELECTS.map(([, l]) => `<th>${l}</th>`).join("") + "<th>Hariç kal. seviyeleri</th><th class='n'>Seri referansı % (n)</th><th>İç standart</th><th>Not</th></tr></thead><tbody>";
+      MSELECTS.map(([, l]) => `<th>${l}</th>`).join("") + MINT.map(([, l]) => `<th>${l}</th>`).join("") + "<th>Hariç kal. seviyeleri</th><th class='n'>Seri referansı % (n)</th><th>İç standart</th><th>Not</th></tr></thead><tbody>";
     const ref0 = state.samples[0] ? state.samples[0].results : [];
     m.analytes.forEach((a, i) => {
       const hasQ = a.qualQ1 !== null, ref = (ref0.find((r) => r.analyte === a) || {}).ionRef;
-      const ph = (k) => (k === "ratioTol" ? ` placeholder="${state.settings.ratio_tolerance_pct}"` : "");
+      const ph = (k) => ({ ratioTol: state.settings.ratio_tolerance_pct, searchWindowMin: state.settings.search_window_min, boundaryPct: state.settings.boundary_pct }[k] !== undefined
+        ? ` placeholder="${({ ratioTol: state.settings.ratio_tolerance_pct, searchWindowMin: state.settings.search_window_min, boundaryPct: state.settings.boundary_pct })[k]}"` : "");
       h += `<tr><td>${esc(a.name)}</td><td>${esc(a.type)}</td><td class="n">${esc(C.quantLabel(a))}</td><td class="n">${esc(C.qualLabel(a))}</td>` +
         MFIELDS.map(([k]) => (k.startsWith("expectedRatio") || k === "ratioTol") && !hasQ ? "<td></td>" :
           `<td><input id="m-${i}-${k}" data-i="${i}" data-k="${k}" inputmode="decimal"${ph(k)} value="${a[k] === null ? "" : esc(a[k])}" aria-label="${esc(a.name)} ${k}"></td>`).join("") +
         MSELECTS.map(([k, , opts]) => !hasQ ? "<td></td>" : `<td><select id="m-${i}-${k}" data-i="${i}" data-k="${k}" aria-label="${esc(a.name)} ${k}">` +
           opts.map(([v, l]) => `<option value="${v}" ${(a[k] || "") === v ? "selected" : ""}>${l}</option>`).join("") + "</select></td>").join("") +
+        MINT.map(([k, , opts]) => `<td><select id="m-${i}-${k}" data-i="${i}" data-k="${k}" aria-label="${esc(a.name)} ${k}">` +
+          opts.map(([v, l]) => `<option value="${v}" ${(a[k] === null || a[k] === undefined ? "" : String(a[k])) === v ? "selected" : ""}>${l}</option>`).join("") + "</select></td>").join("") +
         (hasQ ? `<td><input class="lv" id="m-${i}-excl" data-i="${i}" data-k="excludeCalLevels" placeholder="ör. 0.02 ppb" value="${esc((a.excludeCalLevels || []).join(" | "))}" aria-label="${esc(a.name)} hariç seviyeler"></td>` : "<td></td>") +
         `<td class="n">${ref && ref.value !== null ? ref.value.toFixed(1) + (ref.rsd !== null ? " ± RSD " + ref.rsd.toFixed(0) + "%" : "") + " (" + ref.n + ")" : ""}</td>` +
         `<td>${C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : `<select id="m-${i}-istd" data-i="${i}" data-k="istd" aria-label="${esc(a.name)} iç standart"><option value="">—</option>` + m.analytes.filter(C.isIstd).map((x) => `<option ${x.name === a.istd ? "selected" : ""}>${esc(x.name)}</option>`).join("") + (a.istd && !m.analytes.some((x) => C.isIstd(x) && x.name === a.istd) ? `<option selected>${esc(a.istd)}</option>` : "") + "</select>"}</td><td><input class="wide" id="m-${i}-notes" data-i="${i}" data-k="notes" value="${esc(a.notes)}" aria-label="${esc(a.name)} not"></td></tr>`;
@@ -805,10 +806,12 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   $("methodTable").addEventListener("change", (e) => {
     const el = e.target.closest("select, input"); if (!el || !el.dataset.k) return;
     const a = state.method.analytes[+el.dataset.i], k = el.dataset.k;
-    if (el.tagName === "SELECT") a[k] = el.value;
+    const reint = ["searchWindowMin", "boundaryPct", "baselineMode", "smoothingPoints"].includes(k);
+    if (el.tagName === "SELECT") a[k] = k === "smoothingPoints" ? (el.value === "" ? null : +el.value) : el.value;
     else if (k === "notes") a.notes = el.value.trim();
     else if (k === "excludeCalLevels") a.excludeCalLevels = el.value.split("|").map((x) => x.trim()).filter(Boolean);
     else { const v = el.value.trim(); if (!v) a[k] = null; else { try { a[k] = C.parseNumber(v); } catch (err) { toast("Sayı değil: " + v); el.value = a[k] ?? ""; return; } } }
+    if (reint) state.samples.forEach((sr) => sr.results.forEach((r) => { if (r.analyte === a && !C.isManual(r)) C.reintegrateAuto(r, state.settings); }));
     methodChanged(); renderMethod();
   });
   function methodChanged() {
@@ -822,16 +825,22 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   $("methodDownload").addEventListener("click", () => { if (state.method) saveFile(state.method.name.replace(/\.csv$/i, "") + ".csv", C.methodToCsv(state.method)); });
   // --------------------------------------------------------------- ayarlar
   const SLABELS = {
-    search_window_min: "Pik arama penceresi (beklenen RT ±, dk)", default_rt_tol_min: "Varsayılan RT toleransı (±, dk)",
-    qual_search_min: "Qual arama penceresi (quant RT ±, dk)", qq_rt_tol_min: "Quant/qual RT farkı eşiği (dk)",
-    min_sn_detect: "Pik saptama için en az S/N", min_sn_quant: "Düşük S/N uyarı eşiği", max_width_min: "En fazla FWHM (dk)",
-    max_asymmetry: "En fazla asimetri (%10 yükseklik)", second_peak_frac: "İkinci pik uyarısı (ana pike oranı)",
-    istd_dev_pct: "ISTD alan sapması eşiği (%)", ls_area_dev_pct: "LabSolutions alan farkı eşiği (%)", qual_same_bounds: "Qual'ı quant sınırlarıyla entegre et",
+    search_window_min: "Pik arama penceresi (beklenen RT ±, dk)", apex_mode: "Apeks seçimi",
+    smoothing_points: "Yumuşatma (yalnız sınır tespiti için)", boundary_pct: "Sınır eşiği (apeks yüksekliğinin %'si)",
+    valley_rise_noise: "Vadi: yeniden yükselme (gürültü σ katı)", baseline_mode: "Baz çizgisi",
+    baseline_avg_points: "Baz uç değeri: ortalanan nokta sayısı", clip_negative: "Baz çizgisi altını alana katma (0'a kırp)",
+    default_rt_tol_min: "Varsayılan RT toleransı (±, dk)", min_sn_detect: "Tespit sınırı (S/N)", min_sn_quant: "LOQ (S/N)",
+    max_width_min: "En fazla FWHM (dk)", max_tailing: "En fazla USP kuyruklanma faktörü", max_apex_shift_min: "Qual/quant apeks farkı eşiği (dk)",
+    ratio_height_diff_pct: "Alan/yükseklik oranı farkı eşiği (%)", second_peak_frac: "İkinci pik uyarısı (ana pike oranı)",
+    istd_dev_pct: "ISTD alan sapması eşiği (%)", ls_area_dev_pct: "LabSolutions alan farkı eşiği (%)",
     ratio_tolerance_pct: "İyon oranı toleransı (göreli ±%)", ratio_tolerance_mode: "Tolerans modu", ratio_basis: "İyon oranı bazı",
     ratio_reference_mode: "Referans oran", ratio_rsd_warn_pct: "Kalibratör oran RSD uyarı eşiği (%)", qualifier_rule: "Birden fazla qualifier kuralı",
     max_background_ratio: "Yüksek arka plan eşiği (baseline / pik yüksekliği)",
   };
   const SCHOICES = {
+    apex_mode: [["highest", "Penceredeki en yüksek pik"], ["nearest", "Beklenen RT'ye en yakın pik"]],
+    smoothing_points: [["0", "Kapalı"], ["5", "Savitzky–Golay 5 nokta"], ["7", "Savitzky–Golay 7 nokta"]],
+    baseline_mode: [["linear", "Doğrusal (vadiden vadiye)"], ["zero", "Sıfır"]],
     ratio_tolerance_mode: [["fixed", "Sabit (göreli ±%)"], ["tiered", "Kademeli (2002/657/EC)"]],
     ratio_basis: [["area", "Alan"], ["height", "Yükseklik"]],
     ratio_reference_mode: [["calibrator_mean", "Serideki kalibratör ortalaması"], ["fixed", "Sabit (metottaki değer)"]],
@@ -840,18 +849,19 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   function renderSettings() {
     $("settingsForm").innerHTML = Object.keys(C.DEFAULT_SETTINGS).map((k) => {
       const v = state.settings[k];
-      if (SCHOICES[k]) return `<label for="s-${k}">${SLABELS[k]}<select id="s-${k}" data-k="${k}">${SCHOICES[k].map(([o, l]) => `<option value="${o}" ${o === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+      if (SCHOICES[k]) return `<label for="s-${k}">${SLABELS[k]}<select id="s-${k}" data-k="${k}">${SCHOICES[k].map(([o, l]) => `<option value="${o}" ${o === String(v) ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
       return typeof v === "boolean" ? `<label for="s-${k}">${SLABELS[k]}<input type="checkbox" id="s-${k}" data-k="${k}" ${v ? "checked" : ""}></label>`
         : `<label for="s-${k}">${SLABELS[k]}<input type="number" step="any" min="0" id="s-${k}" data-k="${k}" value="${v}"></label>`;
     }).join("");
   }
   $("settingsForm").addEventListener("change", (e) => {
     const inp = e.target; const k = inp.dataset.k; if (!k) return;
-    state.settings[k] = inp.tagName === "SELECT" ? inp.value : inp.type === "checkbox" ? inp.checked : (parseFloat(inp.value) || 0);
-    lsSet("lcmseval.settings", JSON.stringify(state.settings));
-    state.samples.forEach((sr) => sr.results.forEach((r) => C.updateFlags(r, state.settings)));
+    state.settings[k] = inp.tagName === "SELECT" ? (k === "smoothing_points" ? +inp.value : inp.value) : inp.type === "checkbox" ? inp.checked : (parseFloat(inp.value) || 0);
+    lsSet("lcmseval.settings", JSON.stringify(Object.assign({ _v: 2 }, state.settings)));
+    const reint = k in C.INT_DEFAULTS;
+    state.samples.forEach((sr) => sr.results.forEach((r) => { if (reint && r.quantTrace && !C.isManual(r)) C.reintegrateAuto(r, state.settings); else C.updateFlags(r, state.settings); }));
     C.refreshBatch(state.samples, state.settings);
-    renderAll(); toast("Uyarılar güncellendi. Arama ayarları için yeniden entegre edin.");
+    renderAll(); toast(reint ? "Otomatik entegrasyonlar yeni ayarla yenilendi (manuel olanlar korundu)." : "Uyarılar güncellendi.");
   });
   $("reintegrateAll").addEventListener("click", () => {
     const box = $("reintConfirm"); box.hidden = false;
@@ -862,7 +872,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 
   // ---------------------------------------------------------------- Excel
   const XCOLS = ["Numune", "Numune tipi", "Kal. seviyesi", "Dosya", "Analit", "Tip", "Quant geçiş", "Qualifier", "Beklenen RT", "RT", "Başlangıç", "Bitiş",
-    "Quant alan", "Quant yükseklik", "S/N", "Qual RT", "Qual başlangıç", "Qual bitiş", "Qual alan", "Qual yükseklik", "Oran bazı", "İyon oranı %",
+    "Baz çizgisi", "Quant alan", "Quant yükseklik", "S/N", "Tailing (USP)", "Qual apeks RT", "Qual alan", "Qual yükseklik", "Oran bazı", "İyon oranı %",
+    "Yükseklik oranı % (kontrol)",
     "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)", "İyon oranı kararı", "ISTD", "ISTD alan", "Alan/ISTD", "Entegrasyon", "Durum",
     "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"];
   const rn = (v, d = 3) => (v === null || v === undefined || !isFinite(v) ? null : +(+v).toFixed(d));
@@ -871,9 +882,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     const lf = (k) => { const v = parseFloat(ls[k]); return isFinite(v) ? v : null; };
     const j = a.qualQ1 !== null ? r.ion : null;
     return [sr.file.sampleName, C.SAMPLE_TYPES[sr.sampleType], sr.calLevel, sr.file.fileName, a.name, a.type, C.quantLabel(a), C.qualLabel(a), a.expectedRt,
-      rn(q && q.rt), rn(q && q.start), rn(q && q.end), rn(q && q.area, 0), rn(q && q.height, 0), rn(q && q.sn, 1),
-      rn(l && l.rt), rn(l && l.start), rn(l && l.end), rn(l && l.area, 0), rn(l && l.height, 0), a.qualQ1 !== null ? r.ratioBasis : null,
-      abs ? null : rn(C.ratio(r), 1), rn(j && j.reference, 1), rn(j && j.low, 1), rn(j && j.high, 1), rn(j && j.deviation, 1), C.ionDecision(r) || null,
+      rn(q && q.rt), rn(q && q.start), rn(q && q.end), q ? q.baselineMode : null, rn(q && q.area, 0), rn(q && q.height, 0), rn(q && q.sn, 1),
+      rn(q && q.tailing, 2), rn(l && l.rt), rn(l && l.area, 0), rn(l && l.height, 0), a.qualQ1 !== null ? r.ratioBasis : null,
+      abs ? null : rn(C.ratio(r), 1), abs ? null : rn(C.heightRatio(r), 1), rn(j && j.reference, 1), rn(j && j.low, 1), rn(j && j.high, 1), rn(j && j.deviation, 1), C.ionDecision(r) || null,
       a.istd, rn(r.istdArea, 0), abs ? null : rn(C.response(r), 5), C.isManual(r) ? "Manuel" : "Otomatik", C.status(r),
       r.flags.filter((f) => f.level !== "bilgi").map((f) => f.message).join(" | "), lf("R. Time"), lf("Start Time"), lf("End Time"), lf("Area")];
   }
@@ -916,7 +927,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   });
 
   // ---------------------------------------------------------------- başlat
-  try { const s = JSON.parse(lsGet("lcmseval.settings") || "null"); if (s) Object.assign(state.settings, s); } catch (e) { /* varsayılan */ }
+  try { const s = JSON.parse(lsGet("lcmseval.settings") || "null"); if (s && s._v === 2) { delete s._v; for (const k of Object.keys(C.DEFAULT_SETTINGS)) if (k in s) state.settings[k] = s[k]; } } catch (e) { /* varsayılan */ }
   renderSettings();
   renderAll();
   (async () => {

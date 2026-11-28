@@ -139,22 +139,40 @@
   const transitionOf = (t) => t.q1 === null ? t.label : `${fx(t.q1)}>${fx(t.q3)}`;
 
   // ------------------------------------------------------------ entegrasyon
-  function savgol5(y) {
-    const n = y.length; const out = Float64Array.from(y);
-    if (n < 5) return out;
-    const k = [-3, 12, 17, 12, -3];
-    for (let i = 2; i < n - 2; i++) {
-      let s = 0; for (let m = 0; m < 5; m++) s += k[m] * y[i + m - 2]; out[i] = s / 35;
-    }
+  // Tek pencere (tek_pencere_entegrasyon_spesifikasyonu.md) — Python lcms_eval/integration.py ile aynı
+  const SG = { 5: [-3, 12, 17, 12, -3].map((v) => v / 35), 7: [-2, 3, 6, 7, 6, 3, -2].map((v) => v / 21) };
+  const INT_DEFAULTS = { search_window_min: 0.20, apex_mode: "highest", smoothing_points: 5, boundary_pct: 3.0,
+    valley_rise_noise: 2.0, baseline_mode: "linear", baseline_avg_points: 3, clip_negative: true };
+  const LS_COMPAT = Object.assign({}, INT_DEFAULTS, { baseline_avg_points: 1, clip_negative: false });
+  function smooth(y, points) {
+    const k = SG[points | 0], out = Float64Array.from(y);
+    if (!k || y.length < k.length) return out;
+    const h = (k.length - 1) / 2;
+    for (let i = h; i < y.length - h; i++) { let v = 0; for (let m = 0; m < k.length; m++) v += k[m] * y[i + m - h]; out[i] = v; }
     return out;
   }
-  function estimateNoise(y) {
-    if (y.length < 4) return 1;
+  function robustSigma(y) {
+    if (y.length < 4) return 0;
     const d = new Float64Array(y.length - 1);
     for (let i = 1; i < y.length; i++) d[i - 1] = y[i] - y[i - 1];
     const md = median(d);
-    const sigma = 1.4826 * median(d.map((v) => Math.abs(v - md))) / Math.SQRT2;
-    return Math.max(sigma, 1);
+    return 1.4826 * median(d.map((v) => Math.abs(v - md))) / Math.SQRT2;
+  }
+  const estimateNoise = (y) => Math.max(robustSigma(y), 1);
+  function noiseOutside(rt, y, start, end, margin = 0.5) {
+    const sel = [];
+    for (let i = 0; i < rt.length; i++) if ((rt[i] >= start - margin && rt[i] < start) || (rt[i] > end && rt[i] <= end + margin)) sel.push(y[i]);
+    return Math.max(sel.length >= 6 ? robustSigma(sel) : robustSigma(y), 1);
+  }
+  function medianDt(rt) {
+    const d = []; for (let i = 1; i < rt.length; i++) if (rt[i] - rt[i - 1] > 0) d.push(rt[i] - rt[i - 1]);
+    return d.length ? median(d) : 0;
+  }
+  function endpoint(rt, y, x, n) {
+    if (n <= 1) return interp(x, rt, y);
+    const dt = medianDt(rt), k = Math.floor(n / 2); let s = 0;
+    for (let i = -k; i <= k; i++) s += interp(x + i * dt, rt, y);
+    return s / (2 * k + 1);
   }
   function cross(xx, c, i, level, dir) {
     let j = i;
@@ -169,85 +187,114 @@
     const l = cross(xx, c, i, c[i] * frac, -1), r = cross(xx, c, i, c[i] * frac, 1);
     return l === null || r === null ? null : r - l;
   }
-  function asymmetry(xx, c, i) {
+  function uspTailing(xx, c, i) {
     if (c[i] <= 0) return null;
-    const l = cross(xx, c, i, c[i] * 0.1, -1), r = cross(xx, c, i, c[i] * 0.1, 1);
-    if (l === null || r === null || xx[i] - l <= 0) return null;
-    return (r - xx[i]) / (xx[i] - l);
+    const l = cross(xx, c, i, c[i] * 0.05, -1), r = cross(xx, c, i, c[i] * 0.05, 1);
+    if (l === null || r === null) return null;
+    const a = xx[i] - l, b = r - xx[i];
+    return a <= 0 ? null : (a + b) / (2 * a);
   }
-
-  function integrate(rt, y, start, end, mode = "Manuel", noise = null) {
+  const argmax = (a) => { let k = 0; for (let i = 1; i < a.length; i++) if (a[i] > a[k]) k = i; return k; };
+  const argmin = (a) => { let k = 0; for (let i = 1; i < a.length; i++) if (a[i] < a[k]) k = i; return k; };
+  function shoulder(rt, corr, inner, height, noise) {
+    if (inner.length < 7 || height <= 0 || height < 20 * noise) return null;
+    const s = inner.map((i) => corr[i]), k = argmax(s), tol = Math.max(3 * noise, 0.03 * height);
+    for (const side of [1, -1]) {
+      const seq = side > 0 ? s.slice(k) : s.slice(0, k + 1).reverse();
+      const idx = side > 0 ? inner.slice(k) : inner.slice(0, k + 1).reverse();
+      if (seq.length < 5) continue;
+      let rmin = Infinity, jj = -1;
+      for (let i = 0; i < seq.length; i++) { rmin = Math.min(rmin, seq[i]); if (seq[i] - rmin > tol && seq[i] > 0.10 * height) { jj = i; break; } }
+      if (jj >= 0) {
+        const m = argmin(seq.slice(0, jj + 1));
+        const a = rt[idx[m]], b = rt[idx[Math.min(jj + 2, idx.length - 1)]];
+        return [Math.min(a, b), Math.max(a, b)];
+      }
+      const d = []; for (let i = 0; i < seq.length - 1; i++) d.push(seq[i] - seq[i + 1]);
+      if (d.length < 4) continue;
+      const dmax = Math.max(...d); if (dmax <= 0) continue;
+      for (let i = 1; i < d.length - 1; i++) {
+        if (!(d[i] <= d[i - 1] && d[i] <= d[i + 1] && seq[i] > 0.15 * height)) continue;
+        const before = Math.max(...d.slice(0, i)), later = Math.max(...d.slice(i + 1));
+        if (before - d[i] > Math.max(0.03 * dmax, noise) && later - d[i] > Math.max(0.12 * dmax, 4 * noise)) {
+          const e = i + 1 + argmax(d.slice(i + 1));
+          const a = rt[idx[i]], b = rt[idx[e]];
+          return [Math.min(a, b), Math.max(a, b)];
+        }
+      }
+    }
+    return null;
+  }
+  function integrateWindow(rt, y, start, end, p = INT_DEFAULTS, mode = "Manuel", noise = null) {
     if (end < start) [start, end] = [end, start];
     start = Math.max(start, rt[0]); end = Math.min(end, rt[rt.length - 1]);
-    const ys = interp(start, rt, y), ye = interp(end, rt, y);
-    if (end - start <= 0) return { start, end, rt: start, area: 0, height: 0, baseStart: ys, baseEnd: ye, sn: null, widthMin: null, asymmetry: null, mode, secondPeakRatio: null };
-    const xx = [start], yy = [ys];
-    for (let i = 0; i < rt.length; i++) if (rt[i] > start && rt[i] < end) { xx.push(rt[i]); yy.push(y[i]); }
-    xx.push(end); yy.push(ye);
-    const c = yy.map((v, i) => v - (ys + (ye - ys) * (xx[i] - start) / (end - start)));
+    let bs, be;
+    if (p.baseline_mode === "zero") { bs = 0; be = 0; }
+    else { const n = Math.max(1, p.baseline_avg_points | 0); bs = endpoint(rt, y, start, n); be = endpoint(rt, y, end, n); }
+    const base0 = { start, end, rt: start, area: 0, height: 0, baseStart: bs, baseEnd: be, sn: null, widthMin: null, tailing: null,
+      shoulder: null, edge: "", mode, baselineMode: p.baseline_mode, secondPeakRatio: null };
+    if (end - start <= 0) return base0;
+    const xx = [start], yy = [interp(start, rt, y)], inner = [];
+    for (let i = 0; i < rt.length; i++) if (rt[i] > start && rt[i] < end) { xx.push(rt[i]); yy.push(y[i]); inner.push(i); }
+    xx.push(end); yy.push(interp(end, rt, y));
+    let c = yy.map((v, i) => v - (bs + (be - bs) * (xx[i] - start) / (end - start)));
+    if (p.clip_negative) c = c.map((v) => Math.max(v, 0));
     let area = 0;
-    for (let i = 1; i < xx.length; i++) area += (xx[i] - xx[i - 1]) * 60 * (c[i] + c[i - 1]) / 2;
-    let im = 0; for (let i = 1; i < c.length; i++) if (c[i] > c[im]) im = i;
-    if (noise === null) noise = estimateNoise(y);
-    return {
-      start, end, rt: xx[im], area, height: c[im], baseStart: ys, baseEnd: ye,
-      sn: noise > 0 ? c[im] / noise : null, widthMin: widthAt(xx, c, im, 0.5),
-      asymmetry: asymmetry(xx, c, im), mode, secondPeakRatio: null,
-    };
+    for (let i = 1; i < xx.length; i++) area += (xx[i] * 60 - xx[i - 1] * 60) * (c[i] + c[i - 1]) / 2;
+    const im = argmax(c);
+    let height = c[im];
+    if (Math.abs(area) < 1e-9) area = 0;          // kayan nokta artığı
+    if (Math.abs(height) < 1e-9) height = 0;
+    if (noise === null) noise = noiseOutside(rt, y, start, end);
+    const ys = smooth(y, p.smoothing_points);
+    const corr = Array.from(ys, (v, i) => v - (bs + (be - bs) * (rt[i] - start) / (end - start)));
+    return Object.assign(base0, { rt: xx[im], area, height, sn: noise > 0 ? height / noise : null,
+      widthMin: widthAt(xx, c, im, 0.5), tailing: uspTailing(xx, c, im), shoulder: shoulder(rt, corr, inner, height, noise) });
   }
-
-  function detectPeak(rt, y, center, halfWindow, maxWidth = 0.6) {
-    const n = rt.length;
-    if (n < 5) return null;
-    const ys = savgol5(y), noise = estimateNoise(y);
-    const win = []; for (let i = 0; i < n; i++) if (Math.abs(rt[i] - center) <= halfWindow) win.push(i);
-    if (!win.length) return null;
-    let cand = win.filter((i) => i > 0 && i < n - 1 && ys[i] >= ys[i - 1] && ys[i] >= ys[i + 1]);
-    if (!cand.length) cand = [win.reduce((a, b) => (ys[b] > ys[a] ? b : a))];
-    cand = cand.map((i, k) => [i, k]).sort((a, b) => ys[b[0]] - ys[a[0]] || a[1] - b[1]).map((p) => p[0]);
-    const apex = cand[0];
-    const lim = Math.max(0.5, maxWidth), localVals = [];
-    for (let i = 0; i < n; i++) if (Math.abs(rt[i] - rt[apex]) <= lim) localVals.push(ys[i]);
-    const baseLevel = percentile(localVals, 10), amp = ys[apex] - baseLevel;
-    if (amp <= 0) return null;
-    const thr = baseLevel + Math.max(2 * noise, 0.01 * amp);
-    const rise = Math.max(2 * noise, 0.03 * amp), tailLevel = baseLevel + 0.25 * amp;
-    const half = maxWidth / 2; let lmin = Infinity, rmin = Infinity;
-    for (let i = 0; i < n; i++) {
-      if (rt[i] >= rt[apex] - half && rt[i] <= rt[apex]) lmin = Math.min(lmin, ys[i]);
-      if (rt[i] <= rt[apex] + half && rt[i] >= rt[apex]) rmin = Math.min(rmin, ys[i]);
-    }
-    const sideFloor = { "-1": lmin, "1": rmin };
+  function findQuantWindow(rt, y, center, p = INT_DEFAULTS) {
+    const n = rt.length; if (n < 5) return null;
+    const ys = smooth(y, p.smoothing_points), noise = estimateNoise(y);
+    const win = []; for (let i = 0; i < n; i++) if (Math.abs(rt[i] - center) <= p.search_window_min) win.push(i);
+    if (win.length < 3) return null;
+    const w0 = win[0], w1 = win[win.length - 1];
+    const locmax = win.filter((i) => i > w0 && i < w1 && ys[i] >= ys[i - 1] && ys[i] >= ys[i + 1]);
+    if (!locmax.length) return null;
+    let apex = locmax[0];
+    if (p.apex_mode === "nearest") {
+      for (const i of locmax) { const d = Math.abs(rt[i] - center), d0 = Math.abs(rt[apex] - center); if (d < d0 || (d === d0 && ys[i] > ys[apex])) apex = i; }
+    } else for (const i of locmax) if (ys[i] > ys[apex]) apex = i;
+    let floor = Infinity; for (const i of win) floor = Math.min(floor, ys[i]);
+    const amp = ys[apex] - floor; if (amp <= 0) return null;
+    const thr = floor + p.boundary_pct / 100 * amp, rise = p.valley_rise_noise * noise;
     function walk(dir) {
       let iMin = apex, j = apex;
       for (;;) {
         j += dir;
-        if (j < 0 || j >= n || Math.abs(rt[j] - rt[apex]) > half) return iMin;
-        if (ys[j] <= thr) return j;
-        if (j !== apex && ys[j] <= sideFloor[dir] + Math.max(2 * noise, 0.01 * amp)) return j;
+        if (j < w0 || j > w1) return [j - dir, true];
+        if (ys[j] < thr) return [j, false];
         if (ys[j] < ys[iMin]) iMin = j;
-        else if (ys[j] > ys[iMin] + rise) return iMin;
-        if (ys[j] < tailLevel) {
-          const ahead = [];
-          if (dir > 0) for (let k = j; k < Math.min(j + 5, n); k++) ahead.push(ys[k]);
-          else for (let k = j; k >= Math.max(j - 4, 0); k--) ahead.push(ys[k]);
-          if (ahead.length >= 3 && ys[j] - Math.min(...ahead) < 1.5 * noise) return j;
-        }
+        else if (ys[j] > ys[iMin] + rise) return [iMin, false];
       }
     }
-    const left = walk(-1), right = walk(1);
-    const pk = integrate(rt, y, rt[left], rt[right], "Otomatik", noise);
-    if (Math.abs(pk.rt - rt[apex]) > 0.02) pk.rt = rt[apex];
-    const others = cand.slice(1).filter((i) => rt[i] < rt[left] || rt[i] > rt[right]).map((i) => ys[i] - baseLevel);
-    if (others.length) pk.secondPeakRatio = Math.max(...others) / amp;
+    const [left, le] = walk(-1), [right, re] = walk(1);
+    const edge = [["başlangıç", le], ["bitiş", re]].filter(([, f]) => f).map(([x]) => x).join(" ve ");
+    const others = locmax.filter((i) => rt[i] < rt[left] || rt[i] > rt[right]).map((i) => ys[i] - floor);
+    return { start: rt[left], end: rt[right], apexRt: rt[apex], edge, secondPeakRatio: others.length ? Math.max(...others) / amp : null };
+  }
+  function integrateQuantifier(rt, y, center, p = INT_DEFAULTS) {
+    const w = findQuantWindow(rt, y, center, p); if (!w) return null;
+    const pk = integrateWindow(rt, y, w.start, w.end, p, "Otomatik");
+    pk.edge = w.edge; pk.secondPeakRatio = w.secondPeakRatio;
     return pk;
   }
+  // eski API (LabSolutions uyumlu)
+  const integrate = (rt, y, start, end, mode = "Manuel", noise = null) => integrateWindow(rt, y, start, end, LS_COMPAT, mode, noise);
 
   // ----------------------------------------------------------------- metot
   const METHOD_COLUMNS = ["id", "analyte", "type", "quant_q1", "quant_q3", "qual_q1", "qual_q3",
     "expected_rt_min", "rt_tolerance_min", "internal_standard", "expected_ion_ratio_pct",
     "ion_ratio_tolerance_pct", "notes", "ion_ratio_reference_mode", "ion_ratio_basis", "ion_ratio_tolerance_mode",
-    "exclude_cal_levels"];
+    "exclude_cal_levels", "search_window_min", "boundary_pct", "smoothing_points", "baseline_mode"];
 
   function parseCsv(text, delim) {
     const rows = []; let row = [], f = "", q = false;
@@ -289,6 +336,9 @@
         ratioRefMode: (r.ion_ratio_reference_mode || "").trim().toLowerCase(), ratioBasis: (r.ion_ratio_basis || "").trim().toLowerCase(),
         ratioTolMode: (r.ion_ratio_tolerance_mode || "").trim().toLowerCase(),
         excludeCalLevels: (r.exclude_cal_levels || "").split("|").map((x) => x.trim()).filter(Boolean),
+        searchWindowMin: opt(r.search_window_min), boundaryPct: opt(r.boundary_pct),
+        smoothingPoints: opt(r.smoothing_points) === null ? null : opt(r.smoothing_points) | 0,
+        baselineMode: (r.baseline_mode || "").trim().toLowerCase(),
       });
     });
     const istds = new Set(m.analytes.filter(isIstd).map((a) => a.name));
@@ -306,7 +356,8 @@
     const lines = [METHOD_COLUMNS.join(",")];
     for (const a of m.analytes) lines.push([a.id, a.name, a.type, f(a.quantQ1), f(a.quantQ3), f(a.qualQ1), f(a.qualQ3),
       f(a.expectedRt), f(a.rtTol), a.istd, f(a.expectedRatio), f(a.ratioTol), a.notes, a.ratioRefMode || "", a.ratioBasis || "",
-      a.ratioTolMode || "", (a.excludeCalLevels || []).join("|")].map((v) => esc(String(v))).join(","));
+      a.ratioTolMode || "", (a.excludeCalLevels || []).join("|"), f(a.searchWindowMin), f(a.boundaryPct),
+      a.smoothingPoints === null || a.smoothingPoints === undefined ? "" : String(a.smoothingPoints), a.baselineMode || ""].map((v) => esc(String(v))).join(","));
     return "﻿" + lines.join("\r\n") + "\r\n";
   }
   const isIstd = (a) => a.type.trim().toUpperCase() === "ISTD";
@@ -314,13 +365,20 @@
   const qualLabel = (a) => (a.qualQ1 === null ? "" : `${a.qualQ1.toFixed(1)}>${a.qualQ3.toFixed(1)}`);
 
   // ------------------------------------------------------------ değerlendirme
-  const DEFAULT_SETTINGS = {
-    search_window_min: 0.15, default_rt_tol_min: 0.10, qual_search_min: 0.05, qq_rt_tol_min: 0.025,
-    min_sn_detect: 3, min_sn_quant: 10, max_width_min: 0.30, max_asymmetry: 2.5, second_peak_frac: 0.5,
-    istd_dev_pct: 50, ls_area_dev_pct: 5, qual_same_bounds: false,
+  const DEFAULT_SETTINGS = Object.assign({}, INT_DEFAULTS, {
+    default_rt_tol_min: 0.10, min_sn_detect: 3, min_sn_quant: 10, max_width_min: 0.30, max_tailing: 2.0,
+    max_apex_shift_min: 0.02, ratio_height_diff_pct: 25, second_peak_frac: 0.5, istd_dev_pct: 50, ls_area_dev_pct: 5,
+    max_background_ratio: 1.0,
     ratio_tolerance_pct: 30, ratio_tolerance_mode: "fixed", ratio_basis: "area", ratio_reference_mode: "calibrator_mean",
-    ratio_rsd_warn_pct: 20, qualifier_rule: "all", max_background_ratio: 1.0,
-  };
+    ratio_rsd_warn_pct: 20, qualifier_rule: "all",
+  });
+  function integrationParams(a, s) {
+    const pick = (k, ak) => (a && a[ak] !== null && a[ak] !== undefined && a[ak] !== "" ? a[ak] : s[k]);
+    return { search_window_min: pick("search_window_min", "searchWindowMin"), apex_mode: s.apex_mode,
+      smoothing_points: pick("smoothing_points", "smoothingPoints") | 0, boundary_pct: pick("boundary_pct", "boundaryPct"),
+      valley_rise_noise: s.valley_rise_noise, baseline_mode: pick("baseline_mode", "baselineMode"),
+      baseline_avg_points: s.baseline_avg_points | 0, clip_negative: !!s.clip_negative };
+  }
   const INFO = "bilgi", WARN = "uyarı", ERROR = "hata";
 
   function ratio(r) {
@@ -328,6 +386,8 @@
     if (r.ratioBasis === "height") return r.qual.height > 0 ? IR.computeRatio(r.quant.height, r.qual.height) : null;
     return r.qual.area > 0 ? IR.computeRatio(r.quant.area, r.qual.area) : null;
   }
+  const areaRatio = (r) => (!r.quant || !r.qual || r.markedAbsent || r.qual.area <= 0 ? null : IR.computeRatio(r.quant.area, r.qual.area));
+  const heightRatio = (r) => (!r.quant || !r.qual || r.markedAbsent || r.qual.height <= 0 ? null : IR.computeRatio(r.quant.height, r.qual.height));
   const ionDecision = (r) => (r.analyte.qualQ1 === null ? "" : (r.ion ? r.ion.decision : "NA"));
   const response = (r) => (!r.quant || !r.istdArea ? null : r.quant.area / r.istdArea);
   const isManual = (r) => [r.quant, r.qual].some((p) => p && p.mode === "Manuel");
@@ -356,38 +416,37 @@
     const named = rows.filter((r) => (r.Name || "").trim() === a.name);
     return (named[0] || rows[0] || null);
   }
-  function qualPeak(ql, quant, s) {
-    if (s.qual_same_bounds) return integrate(ql.rt, ql.intensity, quant.start, quant.end, quant.mode);
-    const pk = detectPeak(ql.rt, ql.intensity, quant.rt, s.qual_search_min);
-    return pk && pk.area > 0 ? pk : null;
+  function autoIntegrate(r, s) {
+    const a = r.analyte, t = r.quantTrace, p = integrationParams(a, s);
+    let center = a.expectedRt;
+    if (center === null) center = t.rt[argmax(t.intensity)];
+    r.quant = integrateQuantifier(t.rt, t.intensity, center, p);
+    r.qual = applyWindow(r, p, "Otomatik");
+  }
+  function applyWindow(r, p, mode) {
+    if (!r.quant || !r.qualTrace) return null;
+    const t = r.qualTrace;
+    return integrateWindow(t.rt, t.intensity, r.quant.start, r.quant.end, p, mode);
   }
   function evaluateAnalyte(file, a, s) {
     const qt = pickTrace(file, a.quantQ1, a.quantQ3, a.expectedRt);
     const ql = pickTrace(file, a.qualQ1, a.qualQ3, a.expectedRt);
     const r = { analyte: a, quantTrace: qt, qualTrace: ql, quant: null, qual: null, flags: [],
       reviewed: false, markedAbsent: false, lsRef: lsRow(file, a), istdArea: null, ratioBasis: "area", ion: null, ionRef: null };
-    if (!qt) { updateFlags(r, s); return r; }
-    let center = a.expectedRt;
-    if (center === null) { let im = 0; qt.intensity.forEach((v, i) => { if (v > qt.intensity[im]) im = i; }); center = qt.rt[im]; }
-    r.quant = detectPeak(qt.rt, qt.intensity, center, s.search_window_min);
-    if (r.quant && ql) r.qual = qualPeak(ql, r.quant, s);
+    if (qt) autoIntegrate(r, s);
     updateFlags(r, s);
     return r;
   }
+  // Manuel sınır: quantifier ve qualifier'lara aynı pencere
   function setQuantBounds(r, start, end, s) {
-    const t = r.quantTrace;
-    r.quant = integrate(t.rt, t.intensity, start, end, "Manuel", estimateNoise(t.intensity));
-    r.reviewed = false; updateFlags(r, s);
-  }
-  function setQualBounds(r, start, end, s) {
-    const t = r.qualTrace; if (!t) return;
-    r.qual = integrate(t.rt, t.intensity, start, end, "Manuel", estimateNoise(t.intensity));
+    const t = r.quantTrace, p = integrationParams(r.analyte, s);
+    r.quant = integrateWindow(t.rt, t.intensity, start, end, p, "Manuel");
+    r.qual = applyWindow(r, p, "Manuel");
     r.reviewed = false; updateFlags(r, s);
   }
   function reintegrateAuto(r, s) {
-    const t = r.quantTrace; if (!t) return;
-    const fresh = evaluateAnalyte({ traces: [t, r.qualTrace].filter(Boolean), quantResults: [] }, r.analyte, s);
-    r.quant = fresh.quant; r.qual = fresh.qual; r.reviewed = false; r.markedAbsent = false;
+    if (!r.quantTrace) return;
+    autoIntegrate(r, s); r.reviewed = false; r.markedAbsent = false;
     updateFlags(r, s);
   }
 
@@ -396,23 +455,30 @@
     const add = (level, code, message) => F.push({ level, code, message });
     if (!r.quantTrace) { add(ERROR, "NO_TRACE", `Quant geçişi ${quantLabel(a)} dosyada yok.`); return; }
     if (!q || (q.sn !== null && q.sn < s.min_sn_detect) || q.area <= 0) {
-      add(ERROR, "QUANT_NOT_FOUND", `Quant piki bulunamadı (S/N < ${s.min_sn_detect}).`); return;
+      add(ERROR, "QUANT_NOT_FOUND", `Quant piki tespit sınırının altında (S/N < ${s.min_sn_detect}).`); return;
     }
     const tol = a.rtTol !== null ? a.rtTol : s.default_rt_tol_min;
     if (a.expectedRt !== null && Math.abs(q.rt - a.expectedRt) > tol)
       add(WARN, "RT_SHIFT", `RT sapması ${sgn(q.rt - a.expectedRt, 3)} dk (tolerans ±${tol}).`);
-    if (q.sn !== null && q.sn < s.min_sn_quant) add(WARN, "LOW_SN", `Düşük S/N: ${q.sn.toFixed(1)} (< ${s.min_sn_quant}).`);
+    if (q.sn !== null && q.sn < s.min_sn_quant) add(WARN, "LOW_SN", `LOQ altında: S/N ${q.sn.toFixed(1)} (< ${s.min_sn_quant}).`);
     if (q.widthMin !== null && q.widthMin > s.max_width_min) add(WARN, "WIDE", `Geniş pik: FWHM ${q.widthMin.toFixed(3)} dk.`);
-    if (q.asymmetry !== null && q.asymmetry > s.max_asymmetry) add(WARN, "TAILING", `Kuyruklanma: asimetri ${q.asymmetry.toFixed(2)}.`);
+    if (q.tailing !== null && q.tailing > s.max_tailing) add(WARN, "TAILING", `Kuyruklanma: USP T = ${q.tailing.toFixed(2)} (> ${s.max_tailing}).`);
+    if (q.shoulder) add(WARN, "SHOULDER", `Omuz olası: ${q.shoulder[0].toFixed(3)}–${q.shoulder[1].toFixed(3)} dk.`);
+    if (q.edge) add(WARN, "WINDOW_EDGE", `Pik penceresi kesilmiş olabilir: ${q.edge} arama penceresinin kenarında.`);
     if (q.secondPeakRatio !== null && q.secondPeakRatio >= s.second_peak_frac)
       add(WARN, "SECOND_PEAK", `Arama penceresinde ikinci pik (%${Math.round(100 * q.secondPeakRatio)}): olası interferans/izomer.`);
     backgroundFlag(add, "Quant", q, s);
     if (a.qualQ1 !== null) {
       if (!r.qualTrace) add(WARN, "NO_QUAL_TRACE", `Qual geçişi ${qualLabel(a)} dosyada yok.`);
-      else if (!ql || ql.area <= 0 || (ql.sn !== null && ql.sn < s.min_sn_detect)) add(WARN, "QUAL_NOT_FOUND", "Qual piki bulunamadı.");
+      else if (!ql || ql.area <= 0 || (ql.sn !== null && ql.sn < s.min_sn_detect)) add(WARN, "QUAL_NOT_FOUND", "Qual piki quant penceresinde tespit sınırının altında.");
       else {
         backgroundFlag(add, "Qual", ql, s);
-        if (Math.abs(ql.rt - q.rt) > s.qq_rt_tol_min) add(WARN, "QQ_RT", `Quant/qual RT farkı ${sgn(ql.rt - q.rt, 3)} dk.`);
+        if (Math.abs(ql.rt - q.rt) > s.max_apex_shift_min) add(WARN, "APEX_SHIFT", `Qual apeksi quant apeksinden ${sgn(ql.rt - q.rt, 3)} dk farklı (> ${s.max_apex_shift_min}).`);
+        const ar = areaRatio(r), hr = heightRatio(r);
+        if (ar !== null && hr !== null && ar + hr > 0) {
+          const diff = 100 * Math.abs(ar - hr) / ((ar + hr) / 2);
+          if (diff > s.ratio_height_diff_pct) add(WARN, "RATIO_HEIGHT_DIFF", `Olası girişim/omuz: alan oranı %${ar.toFixed(1)}, yükseklik oranı %${hr.toFixed(1)} (göreli fark %${Math.round(diff)} > %${s.ratio_height_diff_pct}).`);
+        }
       }
     }
     if (r.lsRef) compareLs(r, s, add);
@@ -614,9 +680,10 @@
     return refs;
   }
   const api = {
-    parseNumber, readLabSolutions, findMrm, transitionOf, integrate, detectPeak, estimateNoise,
+    parseNumber, readLabSolutions, findMrm, transitionOf, integrate, integrateWindow, integrateQuantifier, findQuantWindow,
+    estimateNoise, smooth, uspTailing, INT_DEFAULTS, LS_COMPAT, integrationParams, areaRatio, heightRatio,
     loadMethod, methodToCsv, isIstd, quantLabel, qualLabel, DEFAULT_SETTINGS, ratio, response, isManual,
-    status, evaluateSample, evaluateAnalyte, updateFlags, setQuantBounds, setQualBounds, reintegrateAuto,
+    status, evaluateSample, evaluateAnalyte, updateFlags, setQuantBounds, reintegrateAuto,
     linkIstd, batchIstdCheck, median, interp, IR, SAMPLE_TYPES, guessSampleType, guessLevel, ratioConfig,
     applyIonRatio, refreshBatch, ionDecision, matrixSummary,
   };

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .evaluate import (
     SAMPLE_TYPES, AnalyteResult, SampleResult, Settings, evaluate_sample, refresh_batch,
-    reintegrate_auto, set_qual_bounds, set_quant_bounds, update_flags,
+    reintegrate_auto, set_quant_bounds, update_flags,
 )
 from .export import STATUS_FILL, export_csv, export_excel
 from .method import Method, load_method
@@ -33,6 +33,9 @@ RESULT_COLS = ["Analit", "Tip", "Bekl. RT", "RT", "ΔRT", "Quant alan", "Qual al
                "İyon oranı %", "Ref. oran %", "Kabul aralığı %", "Sapma %", "Oran kararı", "S/N", "Alan/ISTD", "Ent.", "Durum", "Uyarılar"]
 
 CHOICES = {
+    "apex_mode": [("highest", "Penceredeki en yüksek pik"), ("nearest", "Beklenen RT'ye en yakın pik")],
+    "baseline_mode": [("linear", "Doğrusal (vadiden vadiye)"), ("zero", "Sıfır")],
+    "smoothing_points": [(0, "Kapalı"), (5, "Savitzky–Golay 5 nokta"), (7, "Savitzky–Golay 7 nokta")],
     "ratio_tolerance_mode": [("fixed", "Sabit (göreli ±%)"), ("tiered", "Kademeli (2002/657/EC)")],
     "ratio_basis": [("area", "Alan"), ("height", "Yükseklik")],
     "ratio_reference_mode": [("calibrator_mean", "Serideki kalibratör ortalaması"), ("fixed", "Sabit (metottaki değer)")],
@@ -51,6 +54,16 @@ def fmt(v, nd=3):
 class SettingsDialog(QDialog):
     LABELS = {
         "search_window_min": "Pik arama penceresi (beklenen RT ±, dk)",
+        "apex_mode": "Apeks seçimi",
+        "smoothing_points": "Yumuşatma (yalnız sınır tespiti için)",
+        "boundary_pct": "Sınır eşiği (apeks yüksekliğinin %'si)",
+        "valley_rise_noise": "Vadi: yeniden yükselme (gürültü σ katı)",
+        "baseline_mode": "Baz çizgisi",
+        "baseline_avg_points": "Baz uç değeri: ortalanan nokta sayısı",
+        "clip_negative": "Baz çizgisi altını alana katma (0'a kırp)",
+        "max_tailing": "En fazla USP kuyruklanma faktörü",
+        "max_apex_shift_min": "Qual/quant apeks farkı eşiği (dk)",
+        "ratio_height_diff_pct": "Alan/yükseklik oranı farkı eşiği (%)",
         "default_rt_tol_min": "Varsayılan RT toleransı (±, dk)",
         "qual_search_min": "Qual arama penceresi (quant RT ±, dk)",
         "qq_rt_tol_min": "Quant/qual RT farkı eşiği (dk)",
@@ -107,7 +120,7 @@ class SettingsDialog(QDialog):
             elif isinstance(w, QComboBox):
                 kw[name] = w.currentData()
             else:
-                kw[name] = w.value()
+                kw[name] = int(w.value()) if isinstance(getattr(Settings(), name), int) else w.value()
         return Settings(**kw)
 
 
@@ -184,7 +197,6 @@ class MainWindow(QMainWindow):
         ctl.addWidget(self.scale_qual)
         ctl.addStretch(1)
         for text, slot in (("Otomatik entegre et", self.auto_current),
-                           ("Qual sınırı = Quant", self.qual_to_quant),
                            ("Pik yok", self.mark_absent),
                            ("Onayla ve sonraki  [Enter]", self.approve_next)):
             b = QPushButton(text)
@@ -244,10 +256,8 @@ class MainWindow(QMainWindow):
         # grafik öğeleri
         self.quant_region = pg.LinearRegionItem(brush=pg.mkBrush(31, 111, 180, 35),
                                                 pen=pg.mkPen(QUANT_COLOR, width=2))
-        self.qual_region = pg.LinearRegionItem(brush=pg.mkBrush(224, 123, 0, 30),
-                                               pen=pg.mkPen(QUAL_COLOR, width=2, style=Qt.DashLine))
+
         self.quant_region.sigRegionChanged.connect(self.quant_dragged)
-        self.qual_region.sigRegionChanged.connect(self.qual_dragged)
 
     # ------------------------------------------------------------- dosyalar
     def _autoload_method(self):
@@ -500,9 +510,6 @@ class MainWindow(QMainWindow):
         if r.quant and not r.marked_absent:
             self.quant_region.setRegion((r.quant.start, r.quant.end))
             self.plot.addItem(self.quant_region)
-        if lt is not None and r.qual and not r.marked_absent:
-            self.qual_region.setRegion((r.qual.start, r.qual.end))
-            self.plot.addItem(self.qual_region)
         self._updating = False
         if reset_view:
             c = r.quant.rt if r.quant else (a.expected_rt or float(qt.rt[np.argmax(qt.intensity)]))
@@ -541,7 +548,7 @@ class MainWindow(QMainWindow):
                 return f"<b style='color:{color}'>{name}:</b> pik yok"
             return (f"<b style='color:{color}'>{name}:</b> RT {p.rt:.3f} | {p.start:.3f}–{p.end:.3f} dk | "
                     f"alan {fmt_int(p.area)} | yükseklik {fmt_int(p.height)} | S/N {fmt(p.sn, 0)} | "
-                    f"FWHM {fmt(p.width_min)} | asim. {fmt(p.asymmetry, 2)} | {p.mode}")
+                    f"FWHM {fmt(p.width_min)} | USP T {fmt(p.tailing, 2)} | baz: {p.baseline_mode} | {p.mode}")
         parts = [line("Quant", QUANT_COLOR, r.quant)]
         if r.qual_trace is not None:
             parts.append(line("Qual", QUAL_COLOR, r.qual))
@@ -553,7 +560,8 @@ class MainWindow(QMainWindow):
                 exp = f" — referans %{j.reference:.1f} → <b>NA</b>"
             else:
                 exp = " — referans yok (seride geçerli kalibratör yok) → <b>NA</b>"
-            parts.append(f"<b>İyon oranı ({r.ratio_basis}):</b> {fmt(None if r.marked_absent else r.ratio, 1)} %{exp}")
+            parts.append(f"<b>İyon oranı ({r.ratio_basis}):</b> {fmt(None if r.marked_absent else r.ratio, 1)} %{exp}"
+                         f" | yükseklik oranı (kontrol) %{fmt(None if r.marked_absent else r.height_ratio, 1)}")
         if r.ls_ref:
             ls = r.ls_ref
             parts.append(f"<b style='color:#7b2cbf'>LabSolutions:</b> RT {ls.get('R. Time')} | "
@@ -581,16 +589,7 @@ class MainWindow(QMainWindow):
         if self._updating or self.cur is None:
             return
         s, e = self.quant_region.getRegion()
-        set_quant_bounds(self.cur, s, e, self.settings)
-        if self.settings.qual_same_bounds and self.cur.qual_trace is not None:
-            set_qual_bounds(self.cur, s, e, self.settings)
-        self._redraw_keep_view()
-
-    def qual_dragged(self):
-        if self._updating or self.cur is None:
-            return
-        s, e = self.qual_region.getRegion()
-        set_qual_bounds(self.cur, s, e, self.settings)
+        set_quant_bounds(self.cur, s, e, self.settings)   # qualifier'lara da aynı pencere uygulanır
         self._redraw_keep_view()
 
     def _redraw_keep_view(self):
@@ -602,11 +601,6 @@ class MainWindow(QMainWindow):
     def auto_current(self):
         if self.cur:
             reintegrate_auto(self.cur, self.settings)
-            self._after_edit()
-
-    def qual_to_quant(self):
-        if self.cur and self.cur.quant and self.cur.qual_trace is not None:
-            set_qual_bounds(self.cur, self.cur.quant.start, self.cur.quant.end, self.settings)
             self._after_edit()
 
     def mark_absent(self):

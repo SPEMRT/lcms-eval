@@ -14,6 +14,12 @@ Boş bırakılan alanlar "tanımlı değil" kabul edilir; program bunları tahmi
   ion_ratio_tolerance_mode : fixed | tiered (2002/657/EC kademeli); boşsa Ayarlar'daki varsayılan
   ion_ratio_basis          : area (varsayılan) | height
   exclude_cal_levels       : referanstan hariç tutulacak kalibratör seviyeleri, '|' ile ayrılır (ör. 0.02 ppb)
+
+Entegrasyon (tek pencere; boşsa Ayarlar'daki değer):
+  search_window_min : pik arama penceresi (beklenen RT ±, dk)
+  boundary_pct      : sınır eşiği (apeks yüksekliğinin %'si)
+  smoothing_points  : Savitzky–Golay penceresi (0 = kapalı, 5, 7)
+  baseline_mode     : linear | zero
 """
 from __future__ import annotations
 
@@ -26,7 +32,8 @@ from .parser import parse_number
 COLUMNS = ["id", "analyte", "type", "quant_q1", "quant_q3", "qual_q1", "qual_q3",
            "expected_rt_min", "rt_tolerance_min", "internal_standard",
            "expected_ion_ratio_pct", "ion_ratio_tolerance_pct", "notes",
-           "ion_ratio_reference_mode", "ion_ratio_basis", "ion_ratio_tolerance_mode", "exclude_cal_levels"]
+           "ion_ratio_reference_mode", "ion_ratio_basis", "ion_ratio_tolerance_mode", "exclude_cal_levels",
+           "search_window_min", "boundary_pct", "smoothing_points", "baseline_mode"]
 
 
 @dataclass
@@ -48,6 +55,10 @@ class AnalyteDef:
     ratio_basis: str = ""
     ratio_tol_mode: str = ""
     exclude_cal_levels: list[str] = field(default_factory=list)
+    search_window_min: float | None = None
+    boundary_pct: float | None = None
+    smoothing_points: int | None = None
+    baseline_mode: str = ""
 
     @property
     def is_istd(self) -> bool:
@@ -116,7 +127,11 @@ def load_method(path: str | Path) -> Method:
             ratio_ref_mode=row.get("ion_ratio_reference_mode", "").strip().lower(),
             ratio_basis=row.get("ion_ratio_basis", "").strip().lower(),
             ratio_tol_mode=row.get("ion_ratio_tolerance_mode", "").strip().lower(),
-            exclude_cal_levels=[x.strip() for x in row.get("exclude_cal_levels", "").split("|") if x.strip()]))
+            exclude_cal_levels=[x.strip() for x in row.get("exclude_cal_levels", "").split("|") if x.strip()],
+            search_window_min=_opt(row.get("search_window_min")),
+            boundary_pct=_opt(row.get("boundary_pct")),
+            smoothing_points=(int(_opt(row.get("smoothing_points"))) if _opt(row.get("smoothing_points")) is not None else None),
+            baseline_mode=row.get("baseline_mode", "").strip().lower()))
     istds = {a.name for a in m.analytes if a.is_istd}
     for a in m.analytes:
         if a.istd and not a.is_istd and a.istd not in istds:
@@ -136,4 +151,6 @@ def save_method(method: Method, path: str | Path) -> None:
         for a in method.analytes:
             w.writerow([a.id, a.name, a.type, f(a.quant_q1), f(a.quant_q3), f(a.qual_q1), f(a.qual_q3),
                         f(a.expected_rt), f(a.rt_tol), a.istd, f(a.expected_ratio), f(a.ratio_tol), a.notes,
-                        a.ratio_ref_mode, a.ratio_basis, a.ratio_tol_mode, "|".join(a.exclude_cal_levels)])
+                        a.ratio_ref_mode, a.ratio_basis, a.ratio_tol_mode, "|".join(a.exclude_cal_levels),
+                        f(a.search_window_min), f(a.boundary_pct),
+                        "" if a.smoothing_points is None else str(a.smoothing_points), a.baseline_mode])

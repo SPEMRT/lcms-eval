@@ -12,7 +12,8 @@ import numpy as np
 import re
 
 from . import ion_ratio as ir_mod
-from .integration import Peak, detect_peak, estimate_noise, integrate
+from .integration import (LS_COMPAT, IntegrationParams, Peak, integrate_quantifier, integrate_window,
+                          noise_outside)
 from .method import AnalyteDef, Method
 from .parser import LabSolutionsFile, Trace
 
@@ -21,25 +22,48 @@ INFO, WARN, ERROR = "bilgi", "uyarı", "hata"
 
 @dataclass
 class Settings:
-    search_window_min: float = 0.15     # beklenen RT ± (pik arama penceresi)
+    # --- entegrasyon (tek pencere; analit bazında metot dosyasından değiştirilebilir) ---
+    search_window_min: float = 0.20     # beklenen RT ± (pik arama penceresi)
+    apex_mode: str = "highest"          # highest | nearest
+    smoothing_points: int = 5           # Savitzky–Golay penceresi: 0 = kapalı, 5 veya 7
+    boundary_pct: float = 3.0           # sınır: apeks yüksekliğinin %'si
+    valley_rise_noise: float = 2.0      # vadi kabulü için yeniden yükselme (gürültü σ katı)
+    baseline_mode: str = "linear"       # linear | zero
+    baseline_avg_points: int = 3        # baz çizgisi uç değeri: sınır etrafındaki nokta sayısı
+    clip_negative: bool = True          # baz çizgisinin altı alana negatif katkı yapmaz
+    # --- pik kalitesi ---
     default_rt_tol_min: float = 0.10    # metotta RT toleransı yoksa kullanılır
-    qual_search_min: float = 0.05       # qual piki quant RT ± bu aralıkta aranır
-    qq_rt_tol_min: float = 0.025        # quant/qual RT farkı uyarı eşiği
-    min_sn_detect: float = 3.0          # altı: "pik bulunamadı"
-    min_sn_quant: float = 10.0          # altı: "düşük S/N"
+    min_sn_detect: float = 3.0          # altı: "tespit sınırının altında"
+    min_sn_quant: float = 10.0          # altı: "LOQ altında"
     max_width_min: float = 0.30         # yarı yükseklik genişliği üst sınırı
-    max_asymmetry: float = 2.5          # %10 yükseklikte kuyruklanma üst sınırı
+    max_tailing: float = 2.0            # USP kuyruklanma faktörü üst sınırı
+    max_apex_shift_min: float = 0.02    # qual apeksi ile quant apeksi arasındaki fark
+    ratio_height_diff_pct: float = 25.0  # alan oranı ile yükseklik oranı göreli farkı (girişim/omuz)
     second_peak_frac: float = 0.5       # pencerede bu oranın üstünde ikinci pik -> interferans uyarısı
     istd_dev_pct: float = 50.0          # ISTD alanı seri medyanından sapma eşiği
     ls_area_dev_pct: float = 5.0        # LabSolutions alanıyla fark eşiği
-    qual_same_bounds: bool = False      # True: qual quant sınırlarıyla entegre edilir
+    max_background_ratio: float = 1.0   # baseline / pik yüksekliği üst sınırı (yüksek arka plan uyarısı)
+    # --- iyon oranı ---
     ratio_tolerance_pct: float = 30.0   # iyon oranı göreli tolerans varsayılanı (±%)
     ratio_tolerance_mode: str = "fixed"  # fixed | tiered (2002/657/EC)
     ratio_basis: str = "area"           # area | height
     ratio_reference_mode: str = "calibrator_mean"  # calibrator_mean | fixed
     ratio_rsd_warn_pct: float = 20.0    # kalibratör oranlarının RSD uyarı eşiği
     qualifier_rule: str = "all"         # birden fazla qualifier: all | any
-    max_background_ratio: float = 1.0   # baseline / pik yüksekliği üst sınırı (yüksek arka plan uyarısı)
+
+
+def integration_params(a: AnalyteDef | None, s: Settings) -> IntegrationParams:
+    """Ayarlar + analit bazındaki metot değerleri (boşsa Ayarlar)."""
+    g = lambda name: getattr(a, name, None) if a is not None else None
+    return IntegrationParams(
+        search_window_min=g("search_window_min") if g("search_window_min") is not None else s.search_window_min,
+        apex_mode=s.apex_mode,
+        smoothing_points=int(g("smoothing_points") if g("smoothing_points") is not None else s.smoothing_points),
+        boundary_pct=g("boundary_pct") if g("boundary_pct") is not None else s.boundary_pct,
+        valley_rise_noise=s.valley_rise_noise,
+        baseline_mode=(g("baseline_mode") or s.baseline_mode),
+        baseline_avg_points=int(s.baseline_avg_points),
+        clip_negative=bool(s.clip_negative))
 
 
 @dataclass
@@ -73,6 +97,18 @@ class AnalyteResult:
         if self.ratio_basis == ir_mod.BASIS_HEIGHT:
             return ir_mod.compute_ratio(self.quant.height, self.qual.height) if self.qual.height > 0 else None
         return ir_mod.compute_ratio(self.quant.area, self.qual.area) if self.qual.area > 0 else None
+
+    @property
+    def height_ratio(self) -> float | None:
+        if self.quant is None or self.qual is None or self.marked_absent or self.qual.height <= 0:
+            return None
+        return ir_mod.compute_ratio(self.quant.height, self.qual.height)
+
+    @property
+    def area_ratio(self) -> float | None:
+        if self.quant is None or self.qual is None or self.marked_absent or self.qual.area <= 0:
+            return None
+        return ir_mod.compute_ratio(self.quant.area, self.qual.area)
 
     @property
     def ion_decision(self) -> str:
@@ -129,46 +165,41 @@ def evaluate_analyte(sample: LabSolutionsFile, a: AnalyteDef, s: Settings) -> An
     if qt is None:
         res.flags.append(Flag(ERROR, "NO_TRACE", f"Quant geçişi {a.quant_label} dosyada yok."))
         return res
-    if center is None:
-        center = float(qt.rt[np.argmax(qt.intensity)])
-    res.quant = detect_peak(qt.rt, qt.intensity, center, s.search_window_min)
-    if res.quant is not None and ql is not None:
-        res.qual = _qual_peak(ql, res.quant, s)
+    _auto(res, s)
     update_flags(res, s)
     return res
 
 
-def _qual_peak(ql: Trace, quant: Peak, s: Settings) -> Peak | None:
-    if s.qual_same_bounds:
-        return integrate(ql.rt, ql.intensity, quant.start, quant.end, mode=quant.mode)
-    pk = detect_peak(ql.rt, ql.intensity, quant.rt, s.qual_search_min)
-    return pk if (pk is not None and pk.area > 0) else None
+def _auto(res: AnalyteResult, s: Settings) -> None:
+    """Sınırlar yalnız quantifier'da bulunur; qualifier aynı pencereyle integre edilir."""
+    a, t = res.analyte, res.quant_trace
+    center = a.expected_rt if a.expected_rt is not None else float(t.rt[np.argmax(t.intensity)])
+    p = integration_params(a, s)
+    res.quant = integrate_quantifier(t.rt, t.intensity, center, p)
+    res.qual = _apply_window(res, p, "Otomatik")
+
+
+def _apply_window(res: AnalyteResult, p: IntegrationParams, mode: str) -> Peak | None:
+    if res.quant is None or res.qual_trace is None:
+        return None
+    t = res.qual_trace
+    return integrate_window(t.rt, t.intensity, res.quant.start, res.quant.end, p, mode=mode)
 
 
 def set_quant_bounds(res: AnalyteResult, start: float, end: float, s: Settings) -> None:
+    """Manuel sınır: quantifier ve tüm qualifier'lara aynı pencere uygulanır."""
     t = res.quant_trace
-    res.quant = integrate(t.rt, t.intensity, start, end, "Manuel", estimate_noise(t.intensity))
-    res.reviewed = False
-    update_flags(res, s)
-
-
-def set_qual_bounds(res: AnalyteResult, start: float, end: float, s: Settings) -> None:
-    t = res.qual_trace
-    if t is None:
-        return
-    res.qual = integrate(t.rt, t.intensity, start, end, "Manuel", estimate_noise(t.intensity))
+    p = integration_params(res.analyte, s)
+    res.quant = integrate_window(t.rt, t.intensity, start, end, p, mode="Manuel")
+    res.qual = _apply_window(res, p, "Manuel")
     res.reviewed = False
     update_flags(res, s)
 
 
 def reintegrate_auto(res: AnalyteResult, s: Settings) -> None:
-    a = res.analyte
-    t = res.quant_trace
-    if t is None:
+    if res.quant_trace is None:
         return
-    center = a.expected_rt if a.expected_rt is not None else float(t.rt[np.argmax(t.intensity)])
-    res.quant = detect_peak(t.rt, t.intensity, center, s.search_window_min)
-    res.qual = _qual_peak(res.qual_trace, res.quant, s) if (res.quant and res.qual_trace) else None
+    _auto(res, s)
     res.reviewed = res.marked_absent = False
     update_flags(res, s)
 
@@ -180,17 +211,22 @@ def update_flags(res: AnalyteResult, s: Settings) -> None:
         F.append(Flag(ERROR, "NO_TRACE", f"Quant geçişi {a.quant_label} dosyada yok."))
         return
     if q is None or (q.sn is not None and q.sn < s.min_sn_detect) or q.area <= 0:
-        F.append(Flag(ERROR, "QUANT_NOT_FOUND", "Quant piki bulunamadı (S/N < %g)." % s.min_sn_detect))
+        F.append(Flag(ERROR, "QUANT_NOT_FOUND",
+                      "Quant piki tespit sınırının altında (S/N < %g)." % s.min_sn_detect))
         return
     tol = a.rt_tol if a.rt_tol is not None else s.default_rt_tol_min
     if a.expected_rt is not None and abs(q.rt - a.expected_rt) > tol:
         F.append(Flag(WARN, "RT_SHIFT", f"RT sapması {q.rt - a.expected_rt:+.3f} dk (tolerans ±{tol:g})."))
     if q.sn is not None and q.sn < s.min_sn_quant:
-        F.append(Flag(WARN, "LOW_SN", f"Düşük S/N: {q.sn:.1f} (< {s.min_sn_quant:g})."))
+        F.append(Flag(WARN, "LOW_SN", f"LOQ altında: S/N {q.sn:.1f} (< {s.min_sn_quant:g})."))
     if q.width_min is not None and q.width_min > s.max_width_min:
         F.append(Flag(WARN, "WIDE", f"Geniş pik: FWHM {q.width_min:.3f} dk."))
-    if q.asymmetry is not None and q.asymmetry > s.max_asymmetry:
-        F.append(Flag(WARN, "TAILING", f"Kuyruklanma: asimetri {q.asymmetry:.2f}."))
+    if q.tailing is not None and q.tailing > s.max_tailing:
+        F.append(Flag(WARN, "TAILING", f"Kuyruklanma: USP T = {q.tailing:.2f} (> {s.max_tailing:g})."))
+    if q.shoulder is not None:
+        F.append(Flag(WARN, "SHOULDER", f"Omuz olası: {q.shoulder[0]:.3f}–{q.shoulder[1]:.3f} dk."))
+    if q.edge:
+        F.append(Flag(WARN, "WINDOW_EDGE", f"Pik penceresi kesilmiş olabilir: {q.edge} arama penceresinin kenarında."))
     if q.second_peak_ratio is not None and q.second_peak_ratio >= s.second_peak_frac:
         F.append(Flag(WARN, "SECOND_PEAK",
                       f"Arama penceresinde ikinci pik (%{100 * q.second_peak_ratio:.0f}): olası interferans/izomer."))
@@ -199,11 +235,19 @@ def update_flags(res: AnalyteResult, s: Settings) -> None:
         if res.qual_trace is None:
             F.append(Flag(WARN, "NO_QUAL_TRACE", f"Qual geçişi {a.qual_label} dosyada yok."))
         elif ql is None or ql.area <= 0 or (ql.sn is not None and ql.sn < s.min_sn_detect):
-            F.append(Flag(WARN, "QUAL_NOT_FOUND", "Qual piki bulunamadı."))
+            F.append(Flag(WARN, "QUAL_NOT_FOUND", "Qual piki quant penceresinde tespit sınırının altında."))
         else:
             _background_flag(F, "Qual", ql, s)
-            if abs(ql.rt - q.rt) > s.qq_rt_tol_min:
-                F.append(Flag(WARN, "QQ_RT", f"Quant/qual RT farkı {ql.rt - q.rt:+.3f} dk."))
+            if abs(ql.rt - q.rt) > s.max_apex_shift_min:
+                F.append(Flag(WARN, "APEX_SHIFT", f"Qual apeksi quant apeksinden {ql.rt - q.rt:+.3f} dk farklı "
+                                                 f"(> {s.max_apex_shift_min:g})."))
+            ar, hr = res.area_ratio, res.height_ratio
+            if ar is not None and hr is not None and (ar + hr) > 0:
+                diff = 100.0 * abs(ar - hr) / ((ar + hr) / 2.0)
+                if diff > s.ratio_height_diff_pct:
+                    F.append(Flag(WARN, "RATIO_HEIGHT_DIFF",
+                                  f"Olası girişim/omuz: alan oranı %{ar:.1f}, yükseklik oranı %{hr:.1f} "
+                                  f"(göreli fark %{diff:.0f} > %{s.ratio_height_diff_pct:g})."))
     if res.ls_ref and q is not None:
         _compare_ls(res, s)
 
@@ -225,7 +269,7 @@ def _compare_ls(res: AnalyteResult, s: Settings) -> None:
     except (KeyError, ValueError):
         return
     t = res.quant_trace
-    same = integrate(t.rt, t.intensity, ls_start, ls_end, "LS sınırları")
+    same = integrate_window(t.rt, t.intensity, ls_start, ls_end, LS_COMPAT, mode="LS sınırları")
     if ls_area > 0:
         dev = 100.0 * (same.area - ls_area) / ls_area
         if abs(dev) > s.ls_area_dev_pct:

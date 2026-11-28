@@ -74,18 +74,26 @@ Excel ile düzenlenebilir. Program açılışta `methods` klasöründeki ilk CSV
 **Mevcut dosya TASLAKTIR**: geçişler 6 mL LabSolutions kantitatif tablosundan ve TXT içindeki event
 gruplamasından çıkarıldı; beklenen iyon oranları boş. Kullanmadan önce metotla doğrulayın.
 
-## Hesaplama
-* Alan: başlangıç–bitiş arası doğrusal baseline, trapez integral, **intensity × saniye**
-  (LabSolutions TIC pik tablosuyla aynı sınırlarda < %0.2 fark; `tests/test_core.py`).
-* Otomatik sınır: tepe noktasından iki yana, sinyal baseline/gürültü seviyesine inene, vadiye
-  ulaşana ya da düz kuyruğa girene kadar.
-* Qualifier: quant RT ± 0.05 dk içinde bağımsız aranır (Ayarlar'dan "Qual'ı quant sınırlarıyla entegre et" seçilebilir).
-* İyon oranı = qual alan / quant alan × 100.
-* S/N = yükseklik / gürültü (RMS, ardışık farklardan robust tahmin).
+## Hesaplama (tek pencere)
+* **Sınırlar yalnız quantifier'da bulunur.** Savitzky–Golay (2. derece, 5/7 nokta; kapatılabilir) ile yumuşatılmış
+  sinyalde, arama penceresindeki (beklenen RT ±0.20 dk) en yüksek gerçek pikin (ya da beklenen RT'ye en yakın pikin)
+  apeksinden iki yana ilerlenir; sinyal apeks yüksekliğinin %3'ünün altına inince, bir vadi bulununca ya da
+  pencere kenarına gelince durulur. Yumuşatılmış veri yalnız sınır tespiti için kullanılır.
+* **Qualifier'da pik aranmaz.** Quantifier'ın başlangıç/bitişi ve baz çizgisi yöntemi aynen uygulanır
+  (örnekleme noktaları farklıysa doğrusal interpolasyon). Manuel sınır değişikliği qualifier'a da yansır.
+* **Baz çizgisi:** vadiden vadiye doğrusal (uç değerler sınır etrafındaki 3 noktanın ortalaması) veya sıfır;
+  baz çizgisinin altı 0'a kırpılır. **Alan:** ham sinyal − baz çizgisi, trapez, **intensity × saniye**.
+  **Yükseklik:** apeksteki (sinyal − baz çizgisi).
+* LabSolutions karşılaştırması tek nokta uç değer ve kırpmasız modda yapılır (aynı sınırlarda < %0.2 fark).
+* **Oranlar:** alan oranı (karar bu orana göre) ve yükseklik oranı (kontrol); ikisi arasındaki göreli fark
+  %25'i aşarsa "olası girişim/omuz" uyarısı.
+* Parametreler Ayarlar'dan; arama penceresi, sınır eşiği, yumuşatma ve baz çizgisi metot dosyasında analit
+  bazında (`search_window_min`, `boundary_pct`, `smoothing_points`, `baseline_mode`) değiştirilebilir.
 
 ## Uyarılar (QC)
-Pik bulunamadı · RT sapması · düşük S/N · geniş pik · kuyruklanma · pencerede ikinci pik
-(interferans/izomer) · qual bulunamadı · quant/qual RT farkı · iyon oranı tolerans dışı
+Tespit sınırının altında (S/N < 3) · LOQ altında (S/N < 10) · RT sapması · geniş pik · kuyruklanma (USP T > 2.0) ·
+omuz olası · pik penceresi kesilmiş olabilir · pencerede ikinci pik (interferans/izomer) · qual tespit edilemedi ·
+qual/quant apeks farkı > 0.02 dk · alan/yükseklik oranı farkı > %25 · iyon oranı tolerans dışı
 (yalnız beklenen oran tanımlıysa) · ISTD alanı seri medyanından sapma (≥3 numune) ·
 LabSolutions alanıyla fark (kantitatif sonuç dosyada varsa). Eşikler **Ayarlar** penceresinden değiştirilir.
 

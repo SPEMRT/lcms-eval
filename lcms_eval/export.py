@@ -20,9 +20,9 @@ STATUS_FILL = {
 }
 
 COLUMNS = ["Numune", "Numune tipi", "Kal. seviyesi", "Dosya", "Analit", "Tip", "Quant geçiş", "Qualifier",
-           "Beklenen RT", "RT", "Başlangıç", "Bitiş", "Quant alan", "Quant yükseklik", "S/N",
-           "Qual RT", "Qual başlangıç", "Qual bitiş", "Qual alan", "Qual yükseklik",
-           "Oran bazı", "İyon oranı %", "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)",
+           "Beklenen RT", "RT", "Başlangıç", "Bitiş", "Baz çizgisi", "Quant alan", "Quant yükseklik", "S/N",
+           "Tailing (USP)", "Qual apeks RT", "Qual alan", "Qual yükseklik",
+           "Oran bazı", "İyon oranı %", "Yükseklik oranı % (kontrol)", "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)",
            "İyon oranı kararı", "ISTD", "ISTD alan", "Alan/ISTD",
            "Entegrasyon", "Durum", "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"]
 
@@ -47,11 +47,11 @@ def result_row(sr: SampleResult, r: AnalyteResult) -> list:
     return [
         sr.sample.sample_name, SAMPLE_TYPES.get(sr.sample_type, sr.sample_type), sr.cal_level,
         sr.sample.path.name, a.name, a.type, a.quant_label, a.qual_label,
-        a.expected_rt, _r(qq and qq.rt), _r(qq and qq.start), _r(qq and qq.end),
-        _r(qq and qq.area, 0), _r(qq and qq.height, 0), _r(qq and qq.sn, 1),
-        _r(ll and ll.rt), _r(ll and ll.start), _r(ll and ll.end), _r(ll and ll.area, 0), _r(ll and ll.height, 0),
+        a.expected_rt, _r(qq and qq.rt), _r(qq and qq.start), _r(qq and qq.end), qq.baseline_mode if qq else None,
+        _r(qq and qq.area, 0), _r(qq and qq.height, 0), _r(qq and qq.sn, 1), _r(qq and qq.tailing, 2),
+        _r(ll and ll.rt), _r(ll and ll.area, 0), _r(ll and ll.height, 0),
         r.ratio_basis if a.qual_q1 is not None else None,
-        None if absent else _r(r.ratio, 1), _r(j and j.reference, 1), _r(j and j.low, 1), _r(j and j.high, 1),
+        None if absent else _r(r.ratio, 1), None if absent else _r(r.height_ratio, 1), _r(j and j.reference, 1), _r(j and j.low, 1), _r(j and j.high, 1),
         _r(j and j.deviation, 1), r.ion_decision or None, a.istd,
         _r(r.istd_area, 0), None if absent else _r(r.response, 5),
         "Manuel" if r.manual else "Otomatik", r.status,

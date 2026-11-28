@@ -6,7 +6,14 @@ ve analistin bakması gereken sonuçları renkle işaretler.
 
 > Bu program analistin incelemesini destekler; valide metot veya laboratuvar kararının yerine geçmez.
 
-## Kurulum (Windows)
+## Tarayıcı sürümü (kurulum gerektirmez)
+**https://spemrt.github.io/lcms-eval/**
+
+TXT dosyalarını sayfaya sürükleyin veya *TXT yükle* ile seçin. Dosyalar yalnızca tarayıcınızda işlenir,
+internete gönderilmez. Tarayıcı ve masaüstü sürümü aynı hesaplamayı yapar (sonuçlar birebir karşılaştırıldı).
+
+## Masaüstü sürümü (Windows)
+Yeşil **Code** düğmesi → **Download ZIP** ile indirin.
 1. Python 3.11+ kurulu olmalı (python.org; kurulumda "Add to PATH" işaretli).
 2. Klasördeki `BASLAT.bat` dosyasına çift tıklayın. İlk açılışta gerekli kütüphaneler kurulur.
 
@@ -30,6 +37,11 @@ LabSolutions'ın RT / sınır / alan değerlerini de okuyup karşılaştırır (
 5. **Seri özeti** sekmesi: numune × analit matrisi (alan, iyon oranı, RT veya Alan/ISTD).
    Çift tıklayınca o pik açılır.
 6. **Excel'e Aktar**: Sonuçlar, Kontrol listesi, Alan/İyon oranı/RT matrisleri ve Ayarlar sayfaları.
+
+İç standart: her analit metotta tanımlı iç standardına bağlıdır. Seçili analitin iç standart kartında
+RT, alan, Alan/ISTD ve RRT görünür; tabloda "İç standarda göre grupla" / "İç standartları gizle" seçenekleri vardır.
+İç standart piki yoksa bağlı analitlerde uyarı çıkar. Tarayıcı sürümünde iç standart, beklenen RT ve
+beklenen iyon oranları **Metot** sekmesinden düzenlenip CSV olarak indirilebilir.
 
 Renkler: yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = analist onayladı, gri = analist "pik yok" dedi.
 
@@ -65,3 +77,11 @@ LabSolutions alanıyla fark (kantitatif sonuç dosyada varsa). Eşikler **Ayarla
 
 ## Testler
 `py -m pip install pytest` → `py -m pytest tests`
+
+## Güncelleme
+* Kod veya `docs/` klasörü değiştiğinde GitHub Pages siteyi 1–2 dakika içinde kendiliğinden yeniden yayınlar
+  (tarayıcıda **Ctrl+F5** ile yenileyin).
+* Tarayıcı sayfası `web/app.html` ve `web/core.js` dosyalarından üretilir: `python build_web.py` → `docs/`.
+* Sitenin açılışta yüklediği metot `docs/metot_taslak.csv` dosyasıdır. Metot sekmesinde yapılan düzenlemeler
+  yalnızca o tarayıcıda saklanır; herkes için kalıcı olması için indirilen CSV'yi bu adla `docs/` klasörüne yükleyin.
+* Laboratuvar verileri (TXT dosyaları) depoya konmaz (`.gitignore`). Veriye bağlı testler bu dosyalar yoksa atlanır.

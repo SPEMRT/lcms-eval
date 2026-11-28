@@ -53,6 +53,7 @@ nav.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: v
 .type-cal { color: var(--appr-fg); border-color: var(--appr-fg); }
 .type-blank, .type-zero { color: var(--abs-fg); }
 .type-qc { color: var(--ls); border-color: var(--ls); }
+td .tol { color: var(--muted); font-size: 11px; }
 .dec { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 500; border-radius: 4px; padding: 0 6px; }
 .dec-PASS { background: var(--ok-bg); color: var(--ok-fg); } .dec-FAIL { background: var(--err-bg); color: var(--err-fg); } .dec-NA { background: var(--abs-bg); color: var(--abs-fg); }
 .refs { margin-bottom: 4px; }
@@ -256,6 +257,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   const fmt = (v, d = 3) => (v === null || v === undefined || !isFinite(v) ? "" : v.toFixed(d));
   const STATUS_CLASS = { "Uygun": "st-ok", "Onaylandı": "st-appr", "Onaylandı (uyarılı)": "st-appr", "Kontrol et": "st-warn", "Pik bulunamadı": "st-err", "Pik yok (analist)": "st-abs" };
   const decPill = (r) => { const d = C.ionDecision(r); return d ? `<span class="dec dec-${d}">${d}</span>` : ""; };
+  const rangeTxt = (r) => { const j = r.ion; return j && j.low !== null ? `${j.low.toFixed(1)}–${j.high.toFixed(1)} <span class="tol">±${Math.round(j.tolerance * 100)}</span>` : ""; };
+  const devTxt = (r) => { const j = r.ion; return j && j.deviation !== null ? (j.deviation >= 0 ? "+" : "") + j.deviation.toFixed(1) : ""; };
   const needsReview = (r) => ["Kontrol et", "Pik bulunamadı"].includes(C.status(r));
 
   const state = { method: null, settings: Object.assign({}, C.DEFAULT_SETTINGS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: false, groupIstd: false, view: null, drag: null };
@@ -415,13 +418,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   }
 
   const COLS = [["Analit"], ["Tip"], ["Bekl. RT", "n"], ["RT", "n"], ["ΔRT", "n"], ["Quant alan", "n"], ["Qual alan", "n"], ["İyon oranı %", "n"],
-    ["Ref. oran %", "n"], ["Oran kararı"], ["S/N", "n"], ["İç standart"], ["Alan/ISTD", "n"], ["Ent."], ["Durum"], ["Uyarılar"]];
+    ["Ref. oran %", "n"], ["Kabul aralığı %", "n"], ["Sapma %", "n"], ["Oran kararı"], ["S/N", "n"], ["İç standart"], ["Alan/ISTD", "n"], ["Ent."], ["Durum"], ["Uyarılar"]];
   function rowCells(r) {
     const a = r.analyte, abs = r.markedAbsent, q = abs ? null : r.quant, l = abs ? null : r.qual;
     const drt = q && a.expectedRt !== null ? q.rt - a.expectedRt : null;
     const st = C.status(r);
     return [esc(a.name), esc(a.type), fmt(a.expectedRt), fmt(q && q.rt), drt === null ? "" : (drt >= 0 ? "+" : "") + drt.toFixed(3),
-      fmtInt(q && q.area), fmtInt(l && l.area), fmt(abs ? null : C.ratio(r), 1), fmt(r.ion ? r.ion.reference : null, 1), decPill(r), fmt(q && q.sn, 0),
+      fmtInt(q && q.area), fmtInt(l && l.area), fmt(abs ? null : C.ratio(r), 1), fmt(r.ion ? r.ion.reference : null, 1), rangeTxt(r), devTxt(r), decPill(r), fmt(q && q.sn, 0),
       C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : esc(a.istd), fmt(abs ? null : C.response(r), 4), C.isManual(r) ? "M" : "", `<span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>`,
       esc(r.flags.filter((f) => f.level !== "bilgi").map((f) => f.message).join(" · "))];
   }
@@ -569,7 +572,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       let exp;
       if (j && j.low !== null) exp = `referans %${j.reference.toFixed(1)}${ref && ref.mode === "fixed" ? " (sabit)" : ` (n=${ref ? ref.n : 0} kal.)`} · aralık %${j.low.toFixed(1)}–%${j.high.toFixed(1)} (±%${Math.round(j.tolerance * 100)}) · sapma ${j.deviation >= 0 ? "+" : ""}${j.deviation.toFixed(0)}%`;
       else exp = ref && ref.value !== null ? `referans %${ref.value.toFixed(1)} · oran hesaplanamadı` : (ref && ref.mode === "fixed" ? "sabit referans girilmemiş" : "referans yok: seride kalibratör yok");
-      h += `<div class="ro"><span class="t">İyon oranı (qual/quant, ${r.ratioBasis === "height" ? "yükseklik" : "alan"}) ${decPill(r)}</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span><span class="v">${exp}</span></div>`;
+      const qv = r.ratioBasis === "height" ? [r.qual && r.qual.height, r.quant && r.quant.height] : [r.qual && r.qual.area, r.quant && r.quant.area];
+      const calc = rr === null ? "" : `<span class="v">${fmtInt(qv[0])} / ${fmtInt(qv[1])} × 100 = %${rr.toFixed(2)}</span>`;
+      const lim = j && j.low !== null ? `<span class="v">kabul: %${j.reference.toFixed(1)} × ${(1 - j.tolerance).toFixed(2)} = %${j.low.toFixed(1)} … %${j.reference.toFixed(1)} × ${(1 + j.tolerance).toFixed(2)} = %${j.high.toFixed(1)}</span>` : "";
+      h += `<div class="ro"><span class="t">İyon oranı (qual/quant, ${r.ratioBasis === "height" ? "yükseklik" : "alan"}) ${decPill(r)}</span><span class="big">${rr === null ? "—" : "%" + rr.toFixed(1)}</span>${calc}<span class="v">${exp}</span>${lim}</div>`;
     }
     if (!C.isIstd(a)) {
       const ir = r.istdResult;

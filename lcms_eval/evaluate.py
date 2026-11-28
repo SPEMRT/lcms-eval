@@ -326,7 +326,7 @@ def _usable_for_reference(r: AnalyteResult) -> bool:
             and not any(f.code in ("QUAL_NOT_FOUND", "NO_QUAL_TRACE") for f in r.flags))
 
 
-ION_CODES = ("ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL")
+ION_CODES = ("ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL", "ION_RATIO_FEW_CAL")
 
 
 def apply_ion_ratio(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.Reference]:
@@ -366,6 +366,11 @@ def apply_ion_ratio(samples: list[SampleResult], s: Settings) -> dict[str, ir_mo
                 why = ("sabit referans oran metotta girilmemiş" if cfg.reference_mode == ir_mod.REF_FIXED
                        else "seride geçerli kalibratör yok")
                 r.flags.append(Flag(WARN, "ION_RATIO_NO_REF", f"Referans iyon oranı hesaplanamadı ({why}); karar NA."))
+            if ref.mode == ir_mod.REF_CAL_MEAN and ref.n == 1:
+                own = sr.sample_type == "cal" and j.ratio is not None and j.reference is not None and abs(j.ratio - j.reference) < 1e-9
+                r.flags.append(Flag(INFO, "ION_RATIO_FEW_CAL",
+                                    "Referans yalnız 1 kalibratörden hesaplandı" +
+                                    (" (bu numunenin kendisi); karar anlamlı değil." if own else "; karar sınırlı güvenilir.")))
             if ref.rsd is not None and ref.rsd > s.ratio_rsd_warn_pct:
                 lvl = WARN if sr.sample_type == "cal" else INFO
                 r.flags.append(Flag(lvl, "ION_RATIO_RSD",

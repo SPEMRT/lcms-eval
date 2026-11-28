@@ -30,7 +30,7 @@ QUAL_COLOR = "#e07b00"
 APP_DIR = Path(__file__).resolve().parent.parent
 
 RESULT_COLS = ["Analit", "Tip", "Bekl. RT", "RT", "ΔRT", "Quant alan", "Qual alan",
-               "İyon oranı %", "Ref. oran %", "Oran kararı", "S/N", "Alan/ISTD", "Ent.", "Durum", "Uyarılar"]
+               "İyon oranı %", "Ref. oran %", "Kabul aralığı %", "Sapma %", "Oran kararı", "S/N", "Alan/ISTD", "Ent.", "Durum", "Uyarılar"]
 
 CHOICES = {
     "ratio_tolerance_mode": [("fixed", "Sabit (göreli ±%)"), ("tiered", "Kademeli (2002/657/EC)")],
@@ -391,6 +391,8 @@ class MainWindow(QMainWindow):
         vals = [a.name, a.type, fmt(a.expected_rt), fmt(q and q.rt), fmt(drt),
                 fmt_int(q and q.area), fmt_int(None if absent or l is None else l.area),
                 fmt(None if absent else r.ratio, 1), fmt(r.ion.reference if r.ion else None, 1),
+                (f"{r.ion.low:.1f}–{r.ion.high:.1f} (±{round(r.ion.tolerance * 100)})" if r.ion and r.ion.low is not None else ""),
+                (f"{r.ion.deviation:+.1f}" if r.ion and r.ion.deviation is not None else ""),
                 r.ion_decision, fmt(q and q.sn, 0),
                 fmt(None if absent else r.response, 4), "M" if r.manual else "",
                 r.status, "; ".join(f.message for f in r.flags if f.level != "bilgi")]
@@ -398,7 +400,7 @@ class MainWindow(QMainWindow):
         for j, v in enumerate(vals):
             it = QTableWidgetItem(v)
             it.setBackground(color)
-            if 2 <= j <= 12 and j != 9:
+            if 2 <= j <= 14 and j != 11:
                 it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             self.table.setItem(i, j, it)
 

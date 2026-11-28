@@ -528,7 +528,7 @@
       fixedReference: a.expectedRatio, excludeCalLevels: (a.excludeCalLevels || []).slice(),
       toleranceMode: a.ratioTolMode || s.ratio_tolerance_mode, tolerance: tol / 100, qualifierRule: s.qualifier_rule };
   }
-  const ION_CODES = ["ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL"];
+  const ION_CODES = ["ION_RATIO_FAIL", "ION_RATIO_NO_REF", "ION_RATIO_RSD", "ION_RATIO_NO_QUAL", "ION_RATIO_FEW_CAL"];
   const usableForRef = (r) => !r.markedAbsent && r.quant && r.qual && !r.flags.some((f) => f.level === ERROR) &&
     !r.flags.some((f) => f.code === "QUAL_NOT_FOUND" || f.code === "NO_QUAL_TRACE");
   function applyIonRatio(samples, s) {
@@ -552,6 +552,10 @@
           r.flags.push({ level: WARN, code: "ION_RATIO_FAIL", message: `İyon oranı uyumsuz, doğrulanamadı: %${j.ratio.toFixed(1)} (referans %${j.reference.toFixed(1)}, aralık %${j.low.toFixed(1)}–%${j.high.toFixed(1)}, sapma ${sgn(j.deviation, 0)}%).` });
         else if (j.decision === "NA" && j.ratio !== null && ref.value === null)
           r.flags.push({ level: WARN, code: "ION_RATIO_NO_REF", message: `Referans iyon oranı hesaplanamadı (${cfg.referenceMode === "fixed" ? "sabit referans oran metotta girilmemiş" : "seride geçerli kalibratör yok"}); karar NA.` });
+        if (ref.mode === "calibrator_mean" && ref.n === 1) {
+          const own = sr.sampleType === "cal" && j.ratio !== null && j.reference !== null && Math.abs(j.ratio - j.reference) < 1e-9;
+          r.flags.push({ level: INFO, code: "ION_RATIO_FEW_CAL", message: "Referans yalnız 1 kalibratörden hesaplandı" + (own ? " (bu numunenin kendisi); karar anlamlı değil." : "; karar sınırlı güvenilir.") });
+        }
         if (ref.rsd !== null && ref.rsd > s.ratio_rsd_warn_pct)
           r.flags.push({ level: sr.sampleType === "cal" ? WARN : INFO, code: "ION_RATIO_RSD", message: `Kalibratör oranlarının RSD'si %${Math.round(ref.rsd)} (> %${s.ratio_rsd_warn_pct}).` });
       }

@@ -505,7 +505,7 @@ class MainWindow(QMainWindow):
                 pass
         self._draw_peak(qt, r.quant, QUANT_COLOR, (31, 111, 180, 70), 1.0)
         if lt is not None:
-            self._draw_peak(lt, r.qual, QUAL_COLOR, (224, 123, 0, 60), scale)
+            pass  # ikincil iyon yalnız doğrulama için çizilir; integrasyon gösterimi yok (alanı aynı pencerede ölçülür)
         self._updating = True
         if r.quant and not r.marked_absent:
             self.quant_region.setRegion((r.quant.start, r.quant.end))
@@ -551,7 +551,7 @@ class MainWindow(QMainWindow):
                     f"FWHM {fmt(p.width_min)} | USP T {fmt(p.tailing, 2)} | baz: {p.baseline_mode} | {p.mode}")
         parts = [line("Quant", QUANT_COLOR, r.quant)]
         if r.qual_trace is not None:
-            parts.append(line("Qual", QUAL_COLOR, r.qual))
+            parts.append(line("Qual (doğrulama, ana iyon penceresinde)", QUAL_COLOR, r.qual))
             j = r.ion
             if j and j.reference is not None and j.low is not None:
                 exp = (f" — referans %{j.reference:.1f} (n={r.ion_ref.n if r.ion_ref else 0}), aralık "

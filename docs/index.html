@@ -207,10 +207,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         </div>
         <div class="legend" id="legend"></div>
         <div class="canvas-box"><canvas id="chart" aria-label="Kromatogram"></canvas></div>
-        <div class="chart-hint">Mavi kenar çizgilerini sürükleyerek başlangıç/bitişi değiştirin (tek pencere: qualifier'a da uygulanır) · tekerlek: yakınlaştır · çift tık: görünümü sıfırla · turuncu kesikli bant: referans oran ±tolerans ile beklenen qualifier</div>
+        <div class="chart-hint">Yalnız ana iyon (mavi) integre edilir; sınırları mavi çizgileri sürükleyerek değiştirin. İkincil iyon (turuncu) doğrulama içindir, alanı aynı pencerede otomatik ölçülür · tekerlek: yakınlaştır · çift tık: görünümü sıfırla</div>
         <div class="toolrow">
           <label><input type="checkbox" id="scaleQual"> Qual'ı quant yüksekliğine ölçekle (yalnız görsel)</label>
-          <label><input type="checkbox" id="showBand" checked> Beklenen qual aralığı</label>
+          <label><input type="checkbox" id="showBand"> Beklenen qual aralığını göster</label>
           <button id="btnAuto">Otomatik entegre et</button>
           <button id="btnAbsent">Pik yok</button>
           <button id="btnApprove" class="primary">Onayla ve sonraki <kbd>Enter</kbd></button>
@@ -664,7 +664,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       ctx.globalAlpha = 0.22; ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1;
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(pk.start), Y(pk.baseStart * s)); ctx.lineTo(X(pk.end), Y(pk.baseEnd * s)); ctx.stroke();
     };
-    fillPeak(qt, r.quant, cq, 1); if (lt) fillPeak(lt, r.qual, cl, sc);
+    fillPeak(qt, r.quant, cq, 1);   // yalnız ana iyon integre edilir; ikincil iyon doğrulama için (aynı pencerede ölçülür)
     // beklenen qualifier bandı: qual baseline + (quant - quant baseline) × referans × (1 ∓ tolerans)
     const j = r.ion;
     if ($("showBand").checked && lt && r.quant && j && j.low !== null && !r.markedAbsent) {
@@ -694,17 +694,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     // sürüklenebilir sınırlar
     if (!r.markedAbsent) {
       if (r.quant) { vline(r.quant.start, cq, [], 2); vline(r.quant.end, cq, [], 2); handle(X(r.quant.start), cq); handle(X(r.quant.end), cq); }
-      if (lt && r.qual) {   // tek pencere: qual sınırları quant ile aynı RT'de; alt kenarda turuncu işaret
-        for (const x of [r.qual.start, r.qual.end]) {
-          const px = X(x), py = H - PAD.b;
-          ctx.fillStyle = cl; ctx.beginPath(); ctx.moveTo(px, py - 12); ctx.lineTo(px - 6, py); ctx.lineTo(px + 6, py); ctx.closePath(); ctx.fill();
-        }
-      }
     }
     ctx.restore();
     function handle(px, color, low) { const y = low ? H - PAD.b - 14 : PAD.t + 14; ctx.fillStyle = color; ctx.fillRect(px - 4, y - 9, 8, 18); }
     $("legend").innerHTML = `<span class="lg-q">Quant ${esc(C.quantLabel(r.analyte))} (event ${qt.event})</span>` +
-      (lt ? `<span class="lg-l">Qual ${esc(C.qualLabel(r.analyte))}${sc !== 1 ? " ×" + sc.toFixed(2) : ""} — aynı pencere ▲</span>` : (r.analyte.qualQ1 !== null ? `<span class="lg-l">Qual ${esc(C.qualLabel(r.analyte))} dosyada yok</span>` : "")) +
+      (lt ? `<span class="lg-l">Qual ${esc(C.qualLabel(r.analyte))}${sc !== 1 ? " ×" + sc.toFixed(2) : ""} (doğrulama)</span>` : (r.analyte.qualQ1 !== null ? `<span class="lg-l">Qual ${esc(C.qualLabel(r.analyte))} dosyada yok</span>` : "")) +
       (isFinite(lsS) ? `<span class="lg-ls">LabSolutions sınırları</span>` : "") +
       ($("showBand").checked && lt && r.ion && r.ion.low !== null && !r.markedAbsent ? `<span class="lg-band">Beklenen qual: %${r.ion.low.toFixed(1)}–%${r.ion.high.toFixed(1)}</span>` : "");
     renderInfo();
@@ -726,7 +720,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     const a = r.analyte, rr = r.markedAbsent ? null : C.ratio(r);
     let h = `<div class="ro q"><span class="t">Quantifier ${esc(C.quantLabel(a))}</span>${pk(r.quant)}</div>`;
     if (a.qualQ1 !== null) {
-      h += `<div class="ro l"><span class="t">Qualifier ${esc(C.qualLabel(a))}</span>${r.qualTrace ? pk(r.qual) : '<span class="v">geçiş dosyada yok</span>'}</div>`;
+      h += `<div class="ro l"><span class="t">Qualifier ${esc(C.qualLabel(a))} — doğrulama (ana iyon penceresinde)</span>${r.qualTrace ? pk(r.qual) : '<span class="v">geçiş dosyada yok</span>'}</div>`;
       const j = r.ion, ref = r.ionRef;
       let exp;
       if (j && j.low !== null) exp = `referans %${j.reference.toFixed(1)}${ref && ref.mode === "fixed" ? " (sabit)" : ` (n=${ref ? ref.n : 0} kal.)`} · aralık %${j.low.toFixed(1)}–%${j.high.toFixed(1)} (±%${Math.round(j.tolerance * 100)}) · sapma ${j.deviation >= 0 ? "+" : ""}${j.deviation.toFixed(0)}%`;

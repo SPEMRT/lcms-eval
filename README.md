@@ -92,8 +92,9 @@ gruplamasından çıkarıldı; beklenen iyon oranları boş. Kullanmadan önce m
 ## Hesaplama (tek pencere)
 * **Sınırlar yalnız quantifier'da bulunur.** Savitzky–Golay (2. derece, 5/7 nokta; kapatılabilir) ile yumuşatılmış
   sinyalde, arama penceresindeki (beklenen RT ±0.20 dk) en yüksek gerçek pikin (ya da beklenen RT'ye en yakın pikin)
-  apeksinden iki yana ilerlenir; sinyal apeks yüksekliğinin %3'ünün altına inince, bir vadi bulununca ya da
-  pencere kenarına gelince durulur. Yumuşatılmış veri yalnız sınır tespiti için kullanılır.
+  apeksinden iki yana ilerlenir; sinyal, pikin iki yanında ayrı ölçülen **gerçek zeminin** (pik çekirdeği dışındaki
+  sinyalin medyanı, o taraftaki sinyalin alt çeyreğiyle sınırlı) üstünde apeks yüksekliğinin %5'ine inince, bir vadi
+  bulununca ya da pencere kenarına gelince durulur. Yumuşatılmış veri yalnız sınır tespiti için kullanılır.
 * **Qualifier'da pik aranmaz.** Quantifier'ın başlangıç/bitişi ve baz çizgisi yöntemi aynen uygulanır
   (örnekleme noktaları farklıysa doğrusal interpolasyon). Manuel sınır değişikliği qualifier'a da yansır.
 * **Baz çizgisi:** vadiden vadiye doğrusal (uç değerler sınır etrafındaki 3 noktanın ortalaması) veya sıfır;

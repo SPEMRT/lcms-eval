@@ -27,7 +27,8 @@ class Settings:
     search_window_min: float = 0.20     # beklenen RT ± (pik arama penceresi)
     apex_mode: str = "highest"          # highest | nearest
     smoothing_points: int = 5           # Savitzky–Golay penceresi: 0 = kapalı, 5 veya 7
-    boundary_pct: float = 3.0           # sınır: apeks yüksekliğinin %'si
+    boundary_pct: float = 5.0           # sınır: gerçek zeminin üstünde apeks yüksekliğinin %'si
+    baseline_region_min: float = 0.5    # zemin tahmini: apeksin iki yanında bu kadar dk'lık bölge
     valley_rise_noise: float = 2.0      # vadi kabulü için yeniden yükselme (gürültü σ katı)
     baseline_mode: str = "linear"       # linear | zero
     baseline_avg_points: int = 3        # baz çizgisi uç değeri: sınır etrafındaki nokta sayısı
@@ -69,6 +70,7 @@ def integration_params(a: AnalyteDef | None, s: Settings) -> IntegrationParams:
         apex_mode=s.apex_mode,
         smoothing_points=int(g("smoothing_points") if g("smoothing_points") is not None else s.smoothing_points),
         boundary_pct=g("boundary_pct") if g("boundary_pct") is not None else s.boundary_pct,
+        baseline_region_min=s.baseline_region_min,
         valley_rise_noise=s.valley_rise_noise,
         baseline_mode=(g("baseline_mode") or s.baseline_mode),
         baseline_avg_points=int(s.baseline_avg_points),

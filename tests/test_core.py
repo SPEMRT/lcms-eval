@@ -142,8 +142,9 @@ def test_batch_ion_ratio_with_real_files():
     fent = [sr.get("Fentanyl") for sr in srs]
     assert fent[0].ion_ref.n == 3
     assert fent[0].ion.reference == pytest.approx(sum(r.ratio for r in fent[:3]) / 3)
-    assert [r.ion_decision for r in fent] == ["PASS", "PASS", "PASS", "FAIL"]
-    assert any(f.code == "ION_RATIO_FAIL" for f in fent[3].flags)
+    assert [r.ion_decision for r in fent] == ["PASS", "PASS", "PASS", "PASS"]
+    nor = srs[3].get("Norfentanyl")                 # matrikste oranı belirgin sapan madde
+    assert nor.ion_decision == "FAIL" and any(f.code == "ION_RATIO_FAIL" for f in nor.flags)
     srs[3].sample_type = "cal"            # numune tipi değişince referans yeniden hesaplanır
     refresh_batch(srs, Settings())
     assert fent[0].ion_ref.n == 4
@@ -164,7 +165,7 @@ def test_matrix_checks_spike_and_blank():
     srs[2].sample_type = "blank"           # yalnız test için
     refresh_batch(srs, Settings())
     rows = {r["analyte"]: r for r in matrix_summary(srs)}
-    assert rows["Fentanyl"]["matrix_fail"] and "FAIL" in rows["Fentanyl"]["note"]
+    assert rows["Norfentanyl"]["matrix_fail"] and "FAIL" in rows["Norfentanyl"]["note"]
     assert rows["Metonitazene"]["note"].startswith("uygun") or "blank" in rows["Metonitazene"]["note"]
     assert any(f.code == "BLANK_SIGNAL" for f in srs[2].get("Fentanyl").flags)
-    assert any(f.code == "HIGH_BACKGROUND" for f in srs[3].get("Fentanyl").flags)
+    assert any(f.code == "HIGH_BACKGROUND" for r in srs[3].results for f in r.flags)

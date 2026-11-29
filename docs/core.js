@@ -141,7 +141,7 @@
   // ------------------------------------------------------------ entegrasyon
   // Tek pencere (tek_pencere_entegrasyon_spesifikasyonu.md) — Python lcms_eval/integration.py ile aynı
   const SG = { 5: [-3, 12, 17, 12, -3].map((v) => v / 35), 7: [-2, 3, 6, 7, 6, 3, -2].map((v) => v / 21) };
-  const INT_DEFAULTS = { search_window_min: 0.20, apex_mode: "highest", smoothing_points: 5, boundary_pct: 3.0,
+  const INT_DEFAULTS = { search_window_min: 0.20, apex_mode: "highest", smoothing_points: 5, boundary_pct: 5.0, baseline_region_min: 0.5,
     valley_rise_noise: 2.0, baseline_mode: "linear", baseline_avg_points: 3, clip_negative: true };
   const LS_COMPAT = Object.assign({}, INT_DEFAULTS, { baseline_avg_points: 1, clip_negative: false });
   function smooth(y, points) {
@@ -251,6 +251,24 @@
     return Object.assign(base0, { rt: xx[im], area, height, sn: noise > 0 ? height / noise : null,
       widthMin: widthAt(xx, c, im, 0.5), tailing: uspTailing(xx, c, im), shoulder: shoulder(rt, corr, inner, height, noise) });
   }
+  // Pikin iki yanında gerçek zemin: çekirdek (apeks ± 2×FWHM) dışında medyan; o taraftaki sinyalin alt çeyreğiyle sınırlı
+  function localBaseline(rt, ys, apex, floor, amp, regionMin = 0.5) {
+    const half = floor + 0.5 * amp;
+    let hl = apex; while (hl > 0 && ys[hl] >= half) hl--;
+    let hr = apex; while (hr < ys.length - 1 && ys[hr] >= half) hr++;
+    const fwhm = Math.max(rt[hr] - rt[hl], 1e-6), out = {};
+    for (const d of [-1, 1]) {
+      const core = [], side = [];
+      for (let i = 0; i < rt.length; i++) {
+        if (d < 0) { if (rt[i] >= rt[apex] - regionMin && rt[i] <= rt[apex] - 2 * fwhm) core.push(ys[i]); if (rt[i] >= rt[apex] - regionMin && rt[i] <= rt[apex]) side.push(ys[i]); }
+        else { if (rt[i] <= rt[apex] + regionMin && rt[i] >= rt[apex] + 2 * fwhm) core.push(ys[i]); if (rt[i] <= rt[apex] + regionMin && rt[i] >= rt[apex]) side.push(ys[i]); }
+      }
+      let b = core.length >= 5 ? median(core) : floor;
+      if (side.length >= 5) b = Math.min(b, percentile(side, 25));
+      out[d] = b < ys[apex] ? b : floor;
+    }
+    return out;
+  }
   function findQuantWindow(rt, y, center, p = INT_DEFAULTS) {
     const n = rt.length; if (n < 5) return null;
     const ys = smooth(y, p.smoothing_points), noise = estimateNoise(y);
@@ -265,13 +283,15 @@
     } else for (const i of locmax) if (ys[i] > ys[apex]) apex = i;
     let floor = Infinity; for (const i of win) floor = Math.min(floor, ys[i]);
     const amp = ys[apex] - floor; if (amp <= 0) return null;
-    const thr = floor + p.boundary_pct / 100 * amp, rise = p.valley_rise_noise * noise;
+    const sb = localBaseline(rt, ys, apex, floor, amp, p.baseline_region_min || 0.5);
+    const thr = { "-1": sb[-1] + p.boundary_pct / 100 * (ys[apex] - sb[-1]), "1": sb[1] + p.boundary_pct / 100 * (ys[apex] - sb[1]) };
+    const rise = p.valley_rise_noise * noise;
     function walk(dir) {
       let iMin = apex, j = apex;
       for (;;) {
         j += dir;
         if (j < w0 || j > w1) return [j - dir, true];
-        if (ys[j] < thr) return [j, false];
+        if (ys[j] < thr[dir]) return [j, false];
         if (ys[j] < ys[iMin]) iMin = j;
         else if (ys[j] > ys[iMin] + rise) return [iMin, false];
       }
@@ -381,7 +401,7 @@
     const pick = (k, ak) => (a && a[ak] !== null && a[ak] !== undefined && a[ak] !== "" ? a[ak] : s[k]);
     return { search_window_min: pick("search_window_min", "searchWindowMin"), apex_mode: s.apex_mode,
       smoothing_points: pick("smoothing_points", "smoothingPoints") | 0, boundary_pct: pick("boundary_pct", "boundaryPct"),
-      valley_rise_noise: s.valley_rise_noise, baseline_mode: pick("baseline_mode", "baselineMode"),
+      valley_rise_noise: s.valley_rise_noise, baseline_mode: pick("baseline_mode", "baselineMode"), baseline_region_min: s.baseline_region_min,
       baseline_avg_points: s.baseline_avg_points | 0, clip_negative: !!s.clip_negative };
   }
   const INFO = "bilgi", WARN = "uyarı", ERROR = "hata";

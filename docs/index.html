@@ -302,7 +302,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <p><b>2.</b> Üstten metodu seçin (ya da <i>Metot TXT'den oluştur</i> ile LabSolutions'ın "MS Quantitative Results" içeren TXT'sinden oluşturun). Sonra <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyip Kalibrasyon sekmesinde konsantrasyonlarını girin, <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
       <p><b>3.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin.</p>
       <p><b>4.</b> <kbd>↑</kbd> <kbd>↓</kbd> analitler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer. Yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = onaylandı, gri = pik yok.</p>
-      <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; apeks yüksekliğinin %3'ünün altına inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
+      <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
       <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi soldaki panelden değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
       <p><b>Matriks:</b> MeOH kalibratörleri referansı belirler. Spike'lı matriks numunelerini <b>QC / Spike</b>, analitsiz matriksi <b>Blank</b> olarak işaretleyin. Seri özeti → Matriks kontrolü, her analit için spike oranının kalibratör referansına uyup uymadığını ve blank'ta sinyal olup olmadığını gösterir. Spike'ta da FAIL olan analitlerde numune FAIL'lerine "matriks etkisi olabilir" notu eklenir. Pik, kendi yüksekliğinden yüksek bir arka planın üstündeyse "yüksek arka plan" uyarısı çıkar.</p>
       <p class="disclaimer">Uyarılar yalnızca analist incelemesini yönlendirir; valide metot veya laboratuvar kararının yerine geçmez. Metot dosyası TASLAK ise geçişler ve beklenen değerler doğrulanmalıdır.</p>
@@ -325,7 +325,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   const STATUS_CLASS = { "Uygun": "st-ok", "Onaylandı": "st-appr", "Onaylandı (uyarılı)": "st-appr", "Kontrol et": "st-warn", "Pik bulunamadı": "st-err", "Pik yok (analist)": "st-abs" };
   const fmtConc = (v) => (v === null || v === undefined || !isFinite(v) ? "" : Math.abs(v) >= 100 ? v.toFixed(1) : String(+v.toPrecision(4)));
   const unitTxt = () => (state.settings.conc_unit ? " " + state.settings.conc_unit : "");
-  function persistSettings() { lsSet("lcmseval.settings", JSON.stringify(Object.assign({ _v: 2 }, state.settings))); }
+  function persistSettings() { lsSet("lcmseval.settings", JSON.stringify(Object.assign({ _v: 3 }, state.settings))); }
   const decPill = (r) => { const d = C.ionDecision(r); return d ? `<span class="dec dec-${d}">${d}</span>` : ""; };
   const rangeTxt = (r) => { const j = r.ion; return j && j.low !== null ? `${j.low.toFixed(1)}–${j.high.toFixed(1)} <span class="tol">±${Math.round(j.tolerance * 100)}</span>` : ""; };
   const devTxt = (r) => { const j = r.ion; return j && j.deviation !== null ? (j.deviation >= 0 ? "+" : "") + j.deviation.toFixed(1) : ""; };
@@ -1090,7 +1090,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   // --------------------------------------------------------------- ayarlar
   const SLABELS = {
     search_window_min: "Pik arama penceresi (beklenen RT ±, dk)", apex_mode: "Apeks seçimi",
-    smoothing_points: "Yumuşatma (yalnız sınır tespiti için)", boundary_pct: "Sınır eşiği (apeks yüksekliğinin %'si)",
+    smoothing_points: "Yumuşatma (yalnız sınır tespiti için)", boundary_pct: "Sınır eşiği (gerçek zeminin üstünde, apeks yüksekliğinin %'si)", baseline_region_min: "Zemin tahmini bölgesi (apeks ±, dk)",
     valley_rise_noise: "Vadi: yeniden yükselme (gürültü σ katı)", baseline_mode: "Baz çizgisi",
     baseline_avg_points: "Baz uç değeri: ortalanan nokta sayısı", clip_negative: "Baz çizgisi altını alana katma (0'a kırp)",
     default_rt_tol_min: "Varsayılan RT toleransı (±, dk)", min_sn_detect: "Tespit sınırı (S/N)", min_sn_quant: "LOQ (S/N)",
@@ -1210,7 +1210,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   });
 
   // ---------------------------------------------------------------- başlat
-  try { const s = JSON.parse(lsGet("lcmseval.settings") || "null"); if (s && s._v === 2) { delete s._v; for (const k of Object.keys(C.DEFAULT_SETTINGS)) if (k in s) state.settings[k] = s[k]; } } catch (e) { /* varsayılan */ }
+  try { const s = JSON.parse(lsGet("lcmseval.settings") || "null"); if (s && s._v === 3) { delete s._v; for (const k of Object.keys(C.DEFAULT_SETTINGS)) if (k in s) state.settings[k] = s[k]; } } catch (e) { /* varsayılan */ }
   renderSettings();
   renderAll();
   (async () => {

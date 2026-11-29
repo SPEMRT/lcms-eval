@@ -23,7 +23,8 @@ class IntegrationParams:
     search_window_min: float = 0.20    # beklenen RT ± arama penceresi
     apex_mode: str = "highest"         # highest | nearest (beklenen RT'ye en yakın yerel maksimum)
     smoothing_points: int = 5          # Savitzky–Golay (2. derece) penceresi: 0 = kapalı, 5 veya 7
-    boundary_pct: float = 3.0          # sınır: apeks yüksekliğinin %'si
+    boundary_pct: float = 5.0          # sınır: gerçek zeminin üstünde apeks yüksekliğinin %'si
+    baseline_region_min: float = 0.5   # zemin tahmini: apeksin iki yanında bu kadar dk'lık bölge
     valley_rise_noise: float = 2.0     # vadi: sinyal minimumdan bu kadar gürültü (σ) yükselirse
     baseline_mode: str = "linear"      # linear | zero
     baseline_avg_points: int = 3       # baz çizgisi uç değeri: sınır etrafındaki nokta sayısının ortalaması
@@ -225,6 +226,33 @@ def integrate_window(rt: np.ndarray, y: np.ndarray, start: float, end: float,
     return pk
 
 
+def local_baseline(rt, ys, apex, floor, amp, region_min=0.5):
+    """Pikin solunda ve sağında zemin seviyesi: çekirdek (apeks ± 2×FWHM) dışında, apeksin
+    ±region_min dk içindeki yumuşatılmış sinyalin medyanı. Yetersiz nokta varsa pencere tabanı."""
+    half = floor + 0.5 * amp
+    hl = apex
+    while hl > 0 and ys[hl] >= half:
+        hl -= 1
+    hr = apex
+    while hr < len(ys) - 1 and ys[hr] >= half:
+        hr += 1
+    fwhm = max(float(rt[hr] - rt[hl]), 1e-6)
+    out = {}
+    for d in (-1, +1):
+        if d < 0:
+            m = (rt >= rt[apex] - region_min) & (rt <= rt[apex] - 2.0 * fwhm)
+            side = (rt >= rt[apex] - region_min) & (rt <= rt[apex])
+        else:
+            m = (rt <= rt[apex] + region_min) & (rt >= rt[apex] + 2.0 * fwhm)
+            side = (rt <= rt[apex] + region_min) & (rt >= rt[apex])
+        b = float(np.median(ys[m])) if m.sum() >= 5 else floor
+        # zemin, o taraftaki sinyalin alt çeyreğinden yüksek olamaz (komşu pik / matriks sinyali zemini şişirmesin)
+        if side.sum() >= 5:
+            b = min(b, float(np.percentile(ys[side], 25)))
+        out[d] = b if b < float(ys[apex]) else floor
+    return out
+
+
 def find_quant_window(rt: np.ndarray, y: np.ndarray, center: float,
                       p: IntegrationParams = IntegrationParams(), noise: float | None = None) -> Window | None:
     """Quantifier'da apeks ve sınırları bulur (yumuşatılmış sinyal üzerinde)."""
@@ -252,7 +280,9 @@ def find_quant_window(rt: np.ndarray, y: np.ndarray, center: float,
     amp = float(ys[apex]) - floor
     if amp <= 0:
         return None
-    thr = floor + p.boundary_pct / 100.0 * amp
+    # gerçek zemin: apeksin iki yanında, pik çekirdeğinin (± 2×FWHM) dışındaki sinyalin medyanı
+    side_base = local_baseline(rt, ys, apex, floor, amp, p.baseline_region_min)
+    thr = {d: b + p.boundary_pct / 100.0 * (float(ys[apex]) - b) for d, b in side_base.items()}
     rise = p.valley_rise_noise * noise
 
     def walk(direction):
@@ -262,8 +292,8 @@ def find_quant_window(rt: np.ndarray, y: np.ndarray, center: float,
             j += direction
             if j < w0 or j > w1:
                 return j - direction, True          # arama penceresinin kenarı
-            if ys[j] < thr:
-                return j, False                      # %boundary_pct altına indi
+            if ys[j] < thr[direction]:
+                return j, False                      # zeminin %boundary_pct üstüne indi
             if ys[j] < ys[i_min]:
                 i_min = j
             elif ys[j] > ys[i_min] + rise:

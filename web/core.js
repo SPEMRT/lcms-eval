@@ -294,7 +294,8 @@
   const METHOD_COLUMNS = ["id", "analyte", "type", "quant_q1", "quant_q3", "qual_q1", "qual_q3",
     "expected_rt_min", "rt_tolerance_min", "internal_standard", "expected_ion_ratio_pct",
     "ion_ratio_tolerance_pct", "notes", "ion_ratio_reference_mode", "ion_ratio_basis", "ion_ratio_tolerance_mode",
-    "exclude_cal_levels", "search_window_min", "boundary_pct", "smoothing_points", "baseline_mode"];
+    "exclude_cal_levels", "search_window_min", "boundary_pct", "smoothing_points", "baseline_mode",
+    "ls_curve", "ls_curve_a2", "ls_curve_a1", "ls_curve_a0"];
 
   function parseCsv(text, delim) {
     const rows = []; let row = [], f = "", q = false;
@@ -339,6 +340,7 @@
         searchWindowMin: opt(r.search_window_min), boundaryPct: opt(r.boundary_pct),
         smoothingPoints: opt(r.smoothing_points) === null ? null : opt(r.smoothing_points) | 0,
         baselineMode: (r.baseline_mode || "").trim().toLowerCase(),
+        lsCurve: (r.ls_curve || "").trim(), lsCurveA2: opt(r.ls_curve_a2), lsCurveA1: opt(r.ls_curve_a1), lsCurveA0: opt(r.ls_curve_a0),
       });
     });
     const istds = new Set(m.analytes.filter(isIstd).map((a) => a.name));
@@ -351,13 +353,14 @@
     return m;
   }
   function methodToCsv(m) {
-    const f = (v) => (v === null || v === undefined ? "" : String(+v.toPrecision(6)));
+    const f = (v) => (v === null || v === undefined ? "" : String(+v.toPrecision(10)));
     const esc = (s) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
     const lines = [METHOD_COLUMNS.join(",")];
     for (const a of m.analytes) lines.push([a.id, a.name, a.type, f(a.quantQ1), f(a.quantQ3), f(a.qualQ1), f(a.qualQ3),
       f(a.expectedRt), f(a.rtTol), a.istd, f(a.expectedRatio), f(a.ratioTol), a.notes, a.ratioRefMode || "", a.ratioBasis || "",
       a.ratioTolMode || "", (a.excludeCalLevels || []).join("|"), f(a.searchWindowMin), f(a.boundaryPct),
-      a.smoothingPoints === null || a.smoothingPoints === undefined ? "" : String(a.smoothingPoints), a.baselineMode || ""].map((v) => esc(String(v))).join(","));
+      a.smoothingPoints === null || a.smoothingPoints === undefined ? "" : String(a.smoothingPoints), a.baselineMode || "",
+      a.lsCurve || "", f(a.lsCurveA2), f(a.lsCurveA1), f(a.lsCurveA0)].map((v) => esc(String(v))).join(","));
     return "﻿" + lines.join("\r\n") + "\r\n";
   }
   const isIstd = (a) => a.type.trim().toUpperCase() === "ISTD";
@@ -371,6 +374,8 @@
     max_background_ratio: 1.0,
     ratio_tolerance_pct: 30, ratio_tolerance_mode: "fixed", ratio_basis: "area", ratio_reference_mode: "calibrator_mean",
     ratio_rsd_warn_pct: 20, qualifier_rule: "all",
+    cal_model: "linear", cal_weighting: "none", cal_accuracy_pct: 15, cal_accuracy_lloq_pct: 20, cal_min_r2: 0.99,
+    cal_min_points: 5, conc_unit: "",
   });
   function integrationParams(a, s) {
     const pick = (k, ak) => (a && a[ak] !== null && a[ak] !== undefined && a[ak] !== "" ? a[ak] : s[k]);
@@ -432,7 +437,8 @@
     const qt = pickTrace(file, a.quantQ1, a.quantQ3, a.expectedRt);
     const ql = pickTrace(file, a.qualQ1, a.qualQ3, a.expectedRt);
     const r = { analyte: a, quantTrace: qt, qualTrace: ql, quant: null, qual: null, flags: [],
-      reviewed: false, markedAbsent: false, lsRef: lsRow(file, a), istdArea: null, ratioBasis: "area", ion: null, ionRef: null };
+      reviewed: false, markedAbsent: false, lsRef: lsRow(file, a), istdArea: null, ratioBasis: "area", ion: null, ionRef: null,
+      conc: null, curve: null, calAccuracy: null, calExcluded: false };
     if (qt) autoIntegrate(r, s);
     updateFlags(r, s);
     return r;
@@ -518,7 +524,8 @@
   }
   function evaluateSample(file, method, s) {
     const sr = { file, results: method.analytes.map((a) => evaluateAnalyte(file, a, s)),
-      sampleType: guessSampleType(file.sampleName), calLevel: guessLevel(file.sampleName) };
+      sampleType: guessSampleType(file.sampleName), calLevel: guessLevel(file.sampleName), calConc: null, dilution: 1 };
+    if (sr.sampleType === "cal" && sr.calLevel) { const mm = /^\s*(\d+(?:[.,]\d+)?)/.exec(sr.calLevel); sr.calConc = mm ? parseFloat(mm[1].replace(",", ".")) : null; }
     linkIstd(sr);
     return sr;
   }
@@ -677,7 +684,146 @@
     batchIstdCheck(samples, s);
     const refs = applyIonRatio(samples, s);
     applyMatrixChecks(samples);
+    applyCalibration(samples, s);
     return refs;
+  }
+
+  // ------------------------------------------------------------ kalibrasyon
+  // Python lcms_eval/calibration.py ile aynı. Yanıt = alan / iç standart alanı (yoksa alan).
+  const CAL = (function () {
+    function weights(xs, w) { return xs.map((x) => (w === "1/x" ? (x > 0 ? 1 / x : 0) : w === "1/x2" ? (x > 0 ? 1 / (x * x) : 0) : 1)); }
+    function solve(A, b) {
+      const n = b.length, M = A.map((row, i) => row.concat([b[i]]));
+      for (let c = 0; c < n; c++) {
+        let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+        if (Math.abs(M[p][c]) < 1e-300) return null;
+        [M[c], M[p]] = [M[p], M[c]];
+        for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+      }
+      return M.map((row, i) => row[n] / row[i]);
+    }
+    function fit(xs, ys, model = "linear", weighting = "none") {
+      const pts = xs.map((x, i) => [x, ys[i]]).filter(([x, y]) => x !== null && y !== null && isFinite(x) && isFinite(y) && x >= 0);
+      const deg = model === "quadratic" ? 2 : 1;
+      if (pts.length < deg + 1 || new Set(pts.map((p) => p[0])).size < deg + 1) return null;
+      const X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]), W = weights(X, weighting), m = deg + 1;
+      const pw = (x, k) => Math.pow(x, k);
+      const A = [], b = [];
+      for (let i = 0; i < m; i++) {
+        A.push([]); for (let j = 0; j < m; j++) { let sAcc = 0; for (let k = 0; k < X.length; k++) sAcc += W[k] * pw(X[k], i + j); A[i].push(sAcc); }
+        let sb = 0; for (let k = 0; k < X.length; k++) sb += W[k] * Y[k] * pw(X[k], i); b.push(sb);
+      }
+      const c = solve(A, b); if (!c) return null;
+      const a0 = c[0], a1 = c[1], a2 = deg === 2 ? c[2] : 0;
+      const yh = X.map((x) => a2 * x * x + a1 * x + a0);
+      const sw = W.reduce((x, y) => x + y, 0), ybar = sw > 0 ? W.reduce((acc, w, k) => acc + w * Y[k], 0) / sw : 0;
+      let ssr = 0, sst = 0; for (let k = 0; k < X.length; k++) { ssr += W[k] * (Y[k] - yh[k]) ** 2; sst += W[k] * (Y[k] - ybar) ** 2; }
+      return { model, weighting, a2, a1, a0, r2: sst > 0 ? 1 - ssr / sst : null, n: pts.length, xmin: Math.min(...X), xmax: Math.max(...X), points: [] };
+    }
+    function inverse(c, y) {
+      if (y === null || !isFinite(y)) return null;
+      if (c.model !== "quadratic" || Math.abs(c.a2) < 1e-15) return c.a1 === 0 ? null : (y - c.a0) / c.a1;
+      const a = c.a2, b = c.a1, cc = c.a0 - y, disc = b * b - 4 * a * cc;
+      if (disc < 0) return null;
+      const roots = [1, -1].map((sgn_) => (-b + sgn_ * Math.sqrt(disc)) / (2 * a));
+      const key = (r) => [r < 0 ? 1 : 0, c.xmin <= r && r <= c.xmax ? 0 : Math.min(Math.abs(r - c.xmin), Math.abs(r - c.xmax))];
+      return roots.slice().sort((p, q) => { const kp = key(p), kq = key(q); return kp[0] - kq[0] || kp[1] - kq[1]; })[0];
+    }
+    const accuracyLimit = (x, xmin, normal, lloq) => (Math.abs(x - xmin) <= 1e-12 * Math.max(1, Math.abs(xmin)) ? lloq : normal);
+    return { fit, inverse, accuracyLimit };
+  })();
+  function calResponse(r) {
+    if (!r.quant || r.markedAbsent) return null;
+    if (r.analyte.istd) return r.istdArea ? r.quant.area / r.istdArea : null;
+    return r.quant.area;
+  }
+  const CAL_CODES = ["CAL_ACCURACY", "CAL_EXCLUDED", "CAL_NONE", "CAL_R2", "CAL_FEW", "CONC_HIGH", "CONC_LOW"];
+  const gnum = (v) => String(+v.toPrecision(6));
+  function applyCalibration(samples, s) {
+    const curves = {}; if (!samples.length) return curves;
+    const cals = samples.filter((sr) => sr.sampleType === "cal" && sr.calConc !== null && sr.calConc !== undefined);
+    const get = (sr, n) => sr.results.find((r) => r.analyte.name === n);
+    for (const a of samples[0].results.map((r) => r.analyte)) {
+      const rs = samples.map((sr) => [sr, get(sr, a.name)]);
+      for (const [, r] of rs) { if (!r) continue; r.flags = r.flags.filter((f) => !CAL_CODES.includes(f.code)); r.conc = null; r.curve = null; r.calAccuracy = null; }
+      if (isIstd(a) || !cals.length) continue;
+      const pts = cals.map((sr) => { const r = get(sr, a.name); const y = r && foundPeak(r) ? calResponse(r) : null; return [sr, r, sr.calConc, y, !!r && !r.calExcluded && y !== null]; });
+      const used = pts.filter((p) => p[4]);
+      const curve = CAL.fit(used.map((p) => p[2]), used.map((p) => p[3]), s.cal_model, s.cal_weighting);
+      if (curve) {
+        curves[a.name] = curve;
+        for (const [sr, , x, y, u] of pts) { const bc = y !== null ? CAL.inverse(curve, y) : null; curve.points.push([sr.file.sampleName, x, y, u, bc, bc !== null && x ? 100 * bc / x : null]); }
+      }
+      for (const [sr, r] of rs) {
+        if (!r || !foundPeak(r)) continue;
+        r.curve = curve;
+        if (sr.sampleType === "cal" && r.calExcluded) r.flags.push({ level: INFO, code: "CAL_EXCLUDED", message: "Bu kalibratör noktası eğriden çıkarıldı." });
+        if (!curve) { r.flags.push({ level: INFO, code: "CAL_NONE", message: "Kalibrasyon eğrisi kurulamadı (yeterli kalibratör yok)." }); continue; }
+        const y = calResponse(r); if (y === null) continue;
+        const c = CAL.inverse(curve, y);
+        if (sr.sampleType === "cal" && sr.calConc) {
+          r.conc = c;
+          if (!r.calExcluded && c !== null) {
+            r.calAccuracy = 100 * c / sr.calConc;
+            const lim = CAL.accuracyLimit(sr.calConc, curve.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct);
+            if (Math.abs(r.calAccuracy - 100) > lim) r.flags.push({ level: WARN, code: "CAL_ACCURACY", message: `Kalibratör geri hesaplama %${Math.round(r.calAccuracy)} (sınır ±%${lim}).` });
+          }
+          continue;
+        }
+        r.conc = c !== null ? c * (sr.dilution || 1) : null;
+        const unit = s.conc_unit ? " " + s.conc_unit : "";
+        if (c !== null && c > curve.xmax * (1 + 1e-9)) r.flags.push({ level: WARN, code: "CONC_HIGH", message: `Kalibrasyon aralığının üstünde (en yüksek kalibratör ${gnum(curve.xmax)}${unit}); seyreltip tekrar analiz edin.` });
+        else if (c !== null && c < curve.xmin * (1 - 1e-9)) r.flags.push({ level: INFO, code: "CONC_LOW", message: `En düşük kalibratörün (LLOQ ${gnum(curve.xmin)}${unit}) altında.` });
+        if (curve.r2 !== null && curve.r2 < s.cal_min_r2) r.flags.push({ level: WARN, code: "CAL_R2", message: `Kalibrasyon eğrisi R² ${curve.r2.toFixed(4)} (< ${s.cal_min_r2}).` });
+        if (curve.n < s.cal_min_points) r.flags.push({ level: WARN, code: "CAL_FEW", message: `Eğri ${curve.n} noktadan kuruldu (< ${s.cal_min_points}).` });
+      }
+    }
+    return curves;
+  }
+
+  // ------------------------------------------------------- metot oluşturucu
+  // Python lcms_eval/method_builder.py ile aynı
+  function methodFromLabSolutions(file, name, ratioTolerancePct = 30) {
+    const m = { name: name || file.fileName.replace(/\.[^.]*$/, "") + "_metot.csv", analytes: [], warnings: [] };
+    const rows = file.quantResults;
+    if (!rows.length) { m.warnings.push("Dosyada 'MS Quantitative Results' tablosu yok. LabSolutions ASCII dönüşümünde 'MS Quantitative Results' seçeneğini işaretleyin."); return m; }
+    const num = (v) => { try { return parseNumber(v); } catch (e) { return null; } };
+    const istdByGroup = {};
+    for (const r of rows) if ((r.Type || "").trim().toUpperCase() === "ISTD" && (r["ISTD Group#"] || "").trim() && !(r["ISTD Group#"].trim() in istdByGroup)) istdByGroup[r["ISTD Group#"].trim()] = (r.Name || "").trim();
+    const seen = new Set();
+    for (const r of rows) {
+      let nm = (r.Name || "").trim(); const mz = /^\s*(\d+(?:[.,]\d+)?)\s*>\s*(\d+(?:[.,]\d+)?)\s*$/.exec(r["m/z"] || "");
+      if (!nm || !mz) { m.warnings.push(`ID ${r["ID#"] || "?"}: ad veya m/z okunamadı, atlandı.`); continue; }
+      const q1 = parseNumber(mz[1]), q3 = parseNumber(mz[2]);
+      if (seen.has(nm)) { const old = nm; nm = `${nm} (${q1.toFixed(1)})`; m.warnings.push(`'${old}' adı birden fazla kez geçiyor; ikincisi '${nm}' olarak adlandırıldı.`); }
+      seen.add(nm);
+      const typ = (r.Type || "").trim().toUpperCase() === "ISTD" ? "ISTD" : "Target";
+      const rtIdent = num(r["R. Time"]), rt = rtIdent || num(r["Std. Ret. Time"]);
+      const a2 = num(r["2nd"]), a1 = num(r["1st"]), a0 = num(r.Constant), hasCurve = typ !== "ISTD" && a1 !== null && a1 !== 0;
+      m.analytes.push({ id: String(m.analytes.length + 1), name: nm, type: typ, quantQ1: q1, quantQ3: q3, qualQ1: null, qualQ3: null,
+        expectedRt: rt, rtTol: null, istd: typ === "ISTD" ? "" : (istdByGroup[(r["ISTD Group#"] || "").trim()] || ""), expectedRatio: null, ratioTol: null,
+        notes: rtIdent !== null ? "" : "Kaynak dosyada 'Not Identified'; RT = Std. Ret. Time.", ratioRefMode: "", ratioBasis: "", ratioTolMode: "",
+        excludeCalLevels: [], searchWindowMin: null, boundaryPct: null, smoothingPoints: null, baselineMode: "",
+        lsCurve: hasCurve ? (r["Calibration Curve"] || "").trim() : "", lsCurveA2: hasCurve ? a2 : null, lsCurveA1: hasCurve ? a1 : null, lsCurveA0: hasCurve ? a0 : null });
+    }
+    if (file.traces.some((t) => t.kind === "MRM")) fillQualifiers(m, file, ratioTolerancePct);
+    else m.warnings.push("Metot TXT'sinde MRM izi yok (yalnız TIC); qualifier geçişleri belirlenemedi. MS Chromatogram (MC) içeren bir TXT ile qualifier'ları tamamlayın.");
+    return m;
+  }
+  function fillQualifiers(m, raw, ratioTolerancePct = 30) {
+    let n = 0;
+    for (const a of m.analytes) {
+      const qt = pickTrace(raw, a.quantQ1, a.quantQ3, a.expectedRt);
+      if (!qt) { if (a.qualQ1 === null) m.warnings.push(`'${a.name}': quantifier geçişi ${quantLabel(a)} ham veride yok.`); continue; }
+      const others = raw.traces.filter((t) => t.kind === "MRM" && t.event === qt.event && t !== qt);
+      if (!others.length || a.qualQ1 !== null) continue;
+      a.qualQ1 = others[0].q1; a.qualQ3 = others[0].q3;
+      if (others.length > 1) a.notes = (a.notes ? a.notes + " " : "") + `Event ${qt.event}'te ${others.length} qualifier adayı; ilki seçildi.`;
+      if (a.ratioTol === null && !isIstd(a)) a.ratioTol = ratioTolerancePct;
+      a.ratioRefMode = a.ratioRefMode || "calibrator_mean";
+      n++;
+    }
+    return n;
   }
   const api = {
     parseNumber, readLabSolutions, findMrm, transitionOf, integrate, integrateWindow, integrateQuantifier, findQuantWindow,
@@ -685,7 +831,8 @@
     loadMethod, methodToCsv, isIstd, quantLabel, qualLabel, DEFAULT_SETTINGS, ratio, response, isManual,
     status, evaluateSample, evaluateAnalyte, updateFlags, setQuantBounds, reintegrateAuto,
     linkIstd, batchIstdCheck, median, interp, IR, SAMPLE_TYPES, guessSampleType, guessLevel, ratioConfig,
-    applyIonRatio, refreshBatch, ionDecision, matrixSummary,
+    applyIonRatio, refreshBatch, ionDecision, matrixSummary, CAL, calResponse, applyCalibration,
+    methodFromLabSolutions, fillQualifiers,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LCMSCore = api;

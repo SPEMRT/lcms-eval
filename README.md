@@ -54,6 +54,21 @@ panelden değiştirilebilir. Seri özeti sekmesinde analit başına referans, ka
 
 Renkler: yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = analist onayladı, gri = analist "pik yok" dedi.
 
+## Metotlar, kalibrasyon ve konsantrasyon (tarayıcı sürümü)
+1. **Metot:** Üstteki listeden seçin. Yeni metot için LabSolutions'tan o metotla işlenmiş bir enjeksiyonu
+   **MS Quantitative Results** (ve mümkünse **MS Chromatogram (MC)**) işaretli TXT olarak dışa aktarıp
+   **Metot TXT'den oluştur** ile yükleyin: madde adları, quantifier geçişleri, RT'ler, iç standartlar ve
+   LabSolutions eğri katsayıları tablodan; qualifier'lar ham verideki event gruplamasından alınır. TXT'de MRM izi
+   yoksa Metot sekmesindeki **Qualifier'ları yüklü ham veriden tamamla** kullanılır. Metotlar bu tarayıcıda
+   saklanır; CSV olarak indirilebilir.
+2. **1 · Kalibratör yükle:** Kalibratör TXT'lerini ekleyin; **Kalibrasyon** sekmesinde her birinin
+   konsantrasyonunu ve birimi girin (dosya adından tahmin edilir).
+3. **2 · Numune yükle:** Numune, blank ve spike TXT'leri.
+4. Her madde için eğri: yanıt = alan / iç standart alanı (LabSolutions iç standart yöntemi; 6 mL tablosundaki
+   LabSolutions konsantrasyonları bu tanımla ±0.0015 içinde yeniden üretildi). Doğrusal veya ikinci derece;
+   ağırlıksız, 1/x, 1/x². Kalibratör geri hesap doğruluğu ±%15 (en düşük seviyede ±%20), R² ≥ 0.99, en az 5 nokta
+   kontrol edilir; noktalar eğriden çıkarılabilir. Numune konsantrasyonu × seyreltme faktörü; aralık dışı uyarısı.
+
 ## Metot dosyası (`methods/*.csv`)
 Excel ile düzenlenebilir. Program açılışta `methods` klasöründeki ilk CSV'yi yükler.
 

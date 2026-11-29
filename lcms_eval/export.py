@@ -24,6 +24,7 @@ COLUMNS = ["Numune", "Numune tipi", "Kal. seviyesi", "Dosya", "Analit", "Tip", "
            "Tailing (USP)", "Qual apeks RT", "Qual alan", "Qual yükseklik",
            "Oran bazı", "İyon oranı %", "Yükseklik oranı % (kontrol)", "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)",
            "İyon oranı kararı", "ISTD", "ISTD alan", "Alan/ISTD",
+           "Konsantrasyon", "Birim", "Seyreltme", "Kal. konsantrasyonu", "Kal. doğruluk %",
            "Entegrasyon", "Durum", "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"]
 
 
@@ -31,7 +32,7 @@ def _r(v, nd=3):
     return None if v is None else round(float(v), nd)
 
 
-def result_row(sr: SampleResult, r: AnalyteResult) -> list:
+def result_row(sr: SampleResult, r: AnalyteResult, unit: str = "") -> list:
     a, q, l, ls = r.analyte, r.quant, r.qual, r.ls_ref or {}
     absent = r.marked_absent
     qq = None if absent else q
@@ -54,6 +55,9 @@ def result_row(sr: SampleResult, r: AnalyteResult) -> list:
         None if absent else _r(r.ratio, 1), None if absent else _r(r.height_ratio, 1), _r(j and j.reference, 1), _r(j and j.low, 1), _r(j and j.high, 1),
         _r(j and j.deviation, 1), r.ion_decision or None, a.istd,
         _r(r.istd_area, 0), None if absent else _r(r.response, 5),
+        None if absent else _r(r.conc, 4), unit if r.conc is not None else None,
+        sr.dilution if sr.sample_type != "cal" else None, sr.cal_conc if sr.sample_type == "cal" else None,
+        _r(r.cal_accuracy, 1),
         "Manuel" if r.manual else "Otomatik", r.status,
         " | ".join(f.message for f in r.flags if f.level != "bilgi"),
         lsnum("R. Time"), lsnum("Start Time"), lsnum("End Time"), lsnum("Area"),
@@ -82,7 +86,7 @@ def export_excel(samples: list[SampleResult], method: Method, settings: Settings
     review = []
     for sr in samples:
         for r in sr.results:
-            row = result_row(sr, r)
+            row = result_row(sr, r, settings.conc_unit)
             ws.append(row)
             fill = STATUS_FILL.get(r.status)
             if fill:
@@ -146,6 +150,24 @@ def export_excel(samples: list[SampleResult], method: Method, settings: Settings
         bl = "; ".join(f"{n}: {('%.0f' % ar) if ar is not None else 'pik yok'}" for n, ar, _ in row["blank"])
         wsm2.append([row["analyte"], _r(row["reference"], 1), row["ref_n"], qc, bl, _r(row["blank_pct"], 1), row["note"]])
     _autosize(wsm2)
+
+    wsc = wb.create_sheet("Kalibrasyon")
+    _header(wsc, ["Analit", "Model", "Ağırlık", "a2", "a1 (eğim)", "a0 (kesişim)", "R²", "n", "Aralık",
+                  "Noktalar (kons.: doğruluk %)", "LabSolutions eğrisi (metot)"])
+    if samples:
+        for r0 in samples[0].results:
+            a, c = r0.analyte, r0.curve
+            if a.is_istd:
+                continue
+            ls = (f"{a.ls_curve}: y = {a.ls_curve_a1:g}·x + {a.ls_curve_a0:g}" if a.ls_curve_a1 is not None else "")
+            if c is None:
+                wsc.append([a.name, None, None, None, None, None, None, 0, None, "eğri yok", ls])
+                continue
+            pts = "; ".join(f"{x:g}: {('%.0f' % acc) if acc is not None else '—'}{'' if u else ' (çıkarıldı)'}"
+                            for _, x, _, u, _, acc in c.points)
+            wsc.append([a.name, c.model, c.weighting, _r(c.a2, 8), _r(c.a1, 8), _r(c.a0, 8), _r(c.r2, 5), c.n,
+                        f"{c.xmin:g}–{c.xmax:g} {settings.conc_unit}".strip(), pts, ls])
+    _autosize(wsc)
 
     ws3 = wb.create_sheet("Ayarlar")
     ws3.append(["Program", f"LCMS Eval {__version__}"])

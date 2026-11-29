@@ -33,7 +33,8 @@ COLUMNS = ["id", "analyte", "type", "quant_q1", "quant_q3", "qual_q1", "qual_q3"
            "expected_rt_min", "rt_tolerance_min", "internal_standard",
            "expected_ion_ratio_pct", "ion_ratio_tolerance_pct", "notes",
            "ion_ratio_reference_mode", "ion_ratio_basis", "ion_ratio_tolerance_mode", "exclude_cal_levels",
-           "search_window_min", "boundary_pct", "smoothing_points", "baseline_mode"]
+           "search_window_min", "boundary_pct", "smoothing_points", "baseline_mode",
+           "ls_curve", "ls_curve_a2", "ls_curve_a1", "ls_curve_a0"]
 
 
 @dataclass
@@ -59,6 +60,10 @@ class AnalyteDef:
     boundary_pct: float | None = None
     smoothing_points: int | None = None
     baseline_mode: str = ""
+    ls_curve: str = ""               # LabSolutions eğri modeli (metot TXT'sinden; yalnız karşılaştırma için)
+    ls_curve_a2: float | None = None
+    ls_curve_a1: float | None = None
+    ls_curve_a0: float | None = None
 
     @property
     def is_istd(self) -> bool:
@@ -80,6 +85,11 @@ class Method:
     path: Path | None
     analytes: list[AnalyteDef] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    name: str = ""
+
+    def __post_init__(self):
+        if not self.name and self.path is not None:
+            self.name = Path(self.path).name
 
     def by_name(self, name: str) -> AnalyteDef | None:
         for a in self.analytes:
@@ -100,8 +110,15 @@ def _opt(v):
 
 def load_method(path: str | Path) -> Method:
     path = Path(path)
-    m = Method(path=path)
-    text = path.read_bytes().decode("utf-8-sig", errors="replace")
+    m = load_method_text(path.read_bytes().decode("utf-8-sig", errors="replace"), path.name)
+    m.path = path
+    return m
+
+
+def load_method_text(text: str, name: str = "metot.csv") -> Method:
+    m = Method(path=None, name=name)
+    if text.startswith("\ufeff"):
+        text = text[1:]
     sample = text[:2000]
     delim = ";" if sample.count(";") > sample.count(",") else ","  # Türkçe Excel ';' kaydeder
     reader = csv.DictReader(text.splitlines(), delimiter=delim)
@@ -131,7 +148,10 @@ def load_method(path: str | Path) -> Method:
             search_window_min=_opt(row.get("search_window_min")),
             boundary_pct=_opt(row.get("boundary_pct")),
             smoothing_points=(int(_opt(row.get("smoothing_points"))) if _opt(row.get("smoothing_points")) is not None else None),
-            baseline_mode=row.get("baseline_mode", "").strip().lower()))
+            baseline_mode=row.get("baseline_mode", "").strip().lower(),
+            ls_curve=row.get("ls_curve", "").strip(),
+            ls_curve_a2=_opt(row.get("ls_curve_a2")), ls_curve_a1=_opt(row.get("ls_curve_a1")),
+            ls_curve_a0=_opt(row.get("ls_curve_a0"))))
     istds = {a.name for a in m.analytes if a.is_istd}
     for a in m.analytes:
         if a.istd and not a.is_istd and a.istd not in istds:
@@ -144,7 +164,7 @@ def load_method(path: str | Path) -> Method:
 
 def save_method(method: Method, path: str | Path) -> None:
     def f(v):
-        return "" if v is None else f"{v:g}"
+        return "" if v is None else f"{v:.10g}"
     with open(path, "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(COLUMNS)
@@ -153,4 +173,5 @@ def save_method(method: Method, path: str | Path) -> None:
                         f(a.expected_rt), f(a.rt_tol), a.istd, f(a.expected_ratio), f(a.ratio_tol), a.notes,
                         a.ratio_ref_mode, a.ratio_basis, a.ratio_tol_mode, "|".join(a.exclude_cal_levels),
                         f(a.search_window_min), f(a.boundary_pct),
-                        "" if a.smoothing_points is None else str(a.smoothing_points), a.baseline_mode])
+                        "" if a.smoothing_points is None else str(a.smoothing_points), a.baseline_mode,
+                        a.ls_curve, f(a.ls_curve_a2), f(a.ls_curve_a1), f(a.ls_curve_a0)])

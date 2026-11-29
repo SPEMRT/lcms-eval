@@ -11,6 +11,7 @@ import numpy as np
 
 import re
 
+from . import calibration as cal_mod
 from . import ion_ratio as ir_mod
 from .integration import (LS_COMPAT, IntegrationParams, Peak, integrate_quantifier, integrate_window,
                           noise_outside)
@@ -50,6 +51,14 @@ class Settings:
     ratio_reference_mode: str = "calibrator_mean"  # calibrator_mean | fixed
     ratio_rsd_warn_pct: float = 20.0    # kalibratör oranlarının RSD uyarı eşiği
     qualifier_rule: str = "all"         # birden fazla qualifier: all | any
+    # --- kalibrasyon ---
+    cal_model: str = "linear"           # linear | quadratic
+    cal_weighting: str = "none"         # none | 1/x | 1/x2
+    cal_accuracy_pct: float = 15.0      # kalibratör geri hesaplama sınırı (±%)
+    cal_accuracy_lloq_pct: float = 20.0  # en düşük kalibratörde sınır (±%)
+    cal_min_r2: float = 0.99
+    cal_min_points: int = 5
+    conc_unit: str = ""
 
 
 def integration_params(a: AnalyteDef | None, s: Settings) -> IntegrationParams:
@@ -89,6 +98,19 @@ class AnalyteResult:
     ratio_basis: str = "area"
     ion: ir_mod.Judgement | None = None      # iyon oranı kararı (PASS/FAIL/NA)
     ion_ref: ir_mod.Reference | None = None  # serideki referans
+    conc: float | None = None                 # hesaplanan konsantrasyon (seyreltme dahil)
+    curve: cal_mod.Curve | None = None
+    cal_accuracy: float | None = None         # kalibratörde geri hesaplama doğruluğu (%)
+    cal_excluded: bool = False                # analist bu kalibratör noktasını eğriden çıkardı
+
+    @property
+    def cal_response(self) -> float | None:
+        """Kalibrasyon yanıtı: alan / iç standart alanı (iç standart tanımlıysa), aksi halde alan."""
+        if self.quant is None or self.marked_absent:
+            return None
+        if self.analyte.istd:
+            return self.quant.area / self.istd_area if self.istd_area else None
+        return self.quant.area
 
     @property
     def ratio(self) -> float | None:
@@ -306,12 +328,17 @@ class SampleResult:
     results: list[AnalyteResult]
     sample_type: str = ""
     cal_level: str = ""
+    cal_conc: float | None = None     # kalibratör konsantrasyonu (sayısal)
+    dilution: float = 1.0             # numune seyreltme faktörü
 
     def __post_init__(self):
         if not self.sample_type:
             self.sample_type = guess_sample_type(self.sample.sample_name)
         if not self.cal_level:
             self.cal_level = guess_level(self.sample.sample_name)
+        if self.cal_conc is None and self.sample_type == "cal" and self.cal_level:
+            m = re.match(r"\s*(\d+(?:[.,]\d+)?)", self.cal_level)
+            self.cal_conc = float(m.group(1).replace(",", ".")) if m else None
 
     def get(self, name: str) -> AnalyteResult | None:
         for r in self.results:
@@ -494,11 +521,79 @@ def apply_matrix_checks(samples: list[SampleResult], s: Settings) -> None:
                                     "kaynaklanıyor olabilir (Seri özeti → Matriks kontrolü)."))
 
 
+CAL_CODES = ("CAL_ACCURACY", "CAL_EXCLUDED", "CAL_NONE", "CAL_R2", "CAL_FEW", "CONC_HIGH", "CONC_LOW")
+
+
+def apply_calibration(samples: list[SampleResult], s: Settings) -> dict[str, cal_mod.Curve]:
+    """Analit başına kalibrasyon eğrisi kurar ve her sonuca konsantrasyon yazar."""
+    curves: dict[str, cal_mod.Curve] = {}
+    if not samples:
+        return curves
+    cals = [sr for sr in samples if sr.sample_type == "cal" and sr.cal_conc is not None]
+    for a in [r.analyte for r in samples[0].results]:
+        rs = [(sr, sr.get(a.name)) for sr in samples]
+        for _, r in rs:
+            if r is None:
+                continue
+            r.flags = [f for f in r.flags if f.code not in CAL_CODES]
+            r.conc = r.curve = r.cal_accuracy = None
+        if a.is_istd or not cals:
+            continue
+        pts = []
+        for sr in cals:
+            r = sr.get(a.name)
+            y = r.cal_response if (r is not None and _found(r)) else None
+            pts.append((sr, r, sr.cal_conc, y, r is not None and not r.cal_excluded and y is not None))
+        used = [(x, y) for _, _, x, y, u in pts if u]
+        curve = cal_mod.fit([p[0] for p in used], [p[1] for p in used], s.cal_model, s.cal_weighting)
+        if curve is not None:
+            curves[a.name] = curve
+            for sr, r, x, y, u in pts:
+                bc = curve.concentration(y) if y is not None else None
+                acc = 100.0 * bc / x if (bc is not None and x) else None
+                curve.points.append((sr.sample.sample_name, x, y, u, bc, acc))
+        for sr, r in rs:
+            if r is None or not _found(r):
+                continue
+            r.curve = curve
+            if sr.sample_type == "cal" and r.cal_excluded:
+                r.flags.append(Flag(INFO, "CAL_EXCLUDED", "Bu kalibratör noktası eğriden çıkarıldı."))
+            if curve is None:
+                r.flags.append(Flag(INFO, "CAL_NONE", "Kalibrasyon eğrisi kurulamadı (yeterli kalibratör yok)."))
+                continue
+            y = r.cal_response
+            if y is None:
+                continue
+            c = curve.concentration(y)
+            if sr.sample_type == "cal" and sr.cal_conc:
+                r.conc = c
+                if not r.cal_excluded and c is not None:
+                    r.cal_accuracy = 100.0 * c / sr.cal_conc
+                    lim = cal_mod.accuracy_limit(sr.cal_conc, curve.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct)
+                    if abs(r.cal_accuracy - 100.0) > lim:
+                        r.flags.append(Flag(WARN, "CAL_ACCURACY",
+                                            f"Kalibratör geri hesaplama %{r.cal_accuracy:.0f} (sınır ±%{lim:g})."))
+                continue
+            r.conc = c * sr.dilution if c is not None else None
+            unit = f" {s.conc_unit}" if s.conc_unit else ""
+            if c is not None and c > curve.xmax * (1 + 1e-9):
+                r.flags.append(Flag(WARN, "CONC_HIGH", f"Kalibrasyon aralığının üstünde (en yüksek kalibratör "
+                                                       f"{curve.xmax:g}{unit}); seyreltip tekrar analiz edin."))
+            elif c is not None and c < curve.xmin * (1 - 1e-9):
+                r.flags.append(Flag(INFO, "CONC_LOW", f"En düşük kalibratörün (LLOQ {curve.xmin:g}{unit}) altında."))
+            if curve.r2 is not None and curve.r2 < s.cal_min_r2:
+                r.flags.append(Flag(WARN, "CAL_R2", f"Kalibrasyon eğrisi R² {curve.r2:.4f} (< {s.cal_min_r2:g})."))
+            if curve.n < s.cal_min_points:
+                r.flags.append(Flag(WARN, "CAL_FEW", f"Eğri {curve.n} noktadan kuruldu (< {s.cal_min_points})."))
+    return curves
+
+
 def refresh_batch(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.Reference]:
-    """Seri düzeyindeki tüm kontrolleri yeniler: ISTD bağlantısı, ISTD sapması, iyon oranı, matriks."""
+    """Seri düzeyindeki tüm kontrolleri yeniler: ISTD bağlantısı, ISTD sapması, iyon oranı, matriks, kalibrasyon."""
     for sr in samples:
         link_istd(sr)
     batch_istd_check(samples, s)
     refs = apply_ion_ratio(samples, s)
     apply_matrix_checks(samples, s)
+    apply_calibration(samples, s)
     return refs

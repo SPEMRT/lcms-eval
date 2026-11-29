@@ -60,6 +60,10 @@ class Settings:
     cal_min_r2: float = 0.99
     cal_min_points: int = 5
     conc_unit: str = ""
+    # --- geri kazanım (QC / spike) ---
+    recovery_min_pct: float = 70.0
+    recovery_max_pct: float = 120.0
+    recovery_subtract_blank: bool = True  # blank matriksteki konsantrasyon ortalaması çıkarılır
 
 
 def integration_params(a: AnalyteDef | None, s: Settings) -> IntegrationParams:
@@ -104,6 +108,7 @@ class AnalyteResult:
     curve: cal_mod.Curve | None = None
     cal_accuracy: float | None = None         # kalibratörde geri hesaplama doğruluğu (%)
     cal_excluded: bool = False                # analist bu kalibratör noktasını eğriden çıkardı
+    recovery: float | None = None             # QC/spike: geri kazanım (%)
 
     @property
     def cal_response(self) -> float | None:
@@ -332,6 +337,7 @@ class SampleResult:
     cal_level: str = ""
     cal_conc: float | None = None     # kalibratör konsantrasyonu (sayısal)
     dilution: float = 1.0             # numune seyreltme faktörü
+    spike_conc: float | None = None   # QC/spike: eklenen konsantrasyon (kalibrasyonla aynı birim)
 
     def __post_init__(self):
         if not self.sample_type:
@@ -341,6 +347,9 @@ class SampleResult:
         if self.cal_conc is None and self.sample_type == "cal" and self.cal_level:
             m = re.match(r"\s*(\d+(?:[.,]\d+)?)", self.cal_level)
             self.cal_conc = float(m.group(1).replace(",", ".")) if m else None
+        if self.spike_conc is None and self.sample_type == "qc" and self.cal_level:
+            m = re.match(r"\s*(\d+(?:[.,]\d+)?)", self.cal_level)
+            self.spike_conc = float(m.group(1).replace(",", ".")) if m else None
 
     def get(self, name: str) -> AnalyteResult | None:
         for r in self.results:
@@ -432,8 +441,9 @@ def apply_ion_ratio(samples: list[SampleResult], s: Settings) -> dict[str, ir_mo
             r.ion, r.ion_ref = None, None
         if a.qual_q1 is None:
             continue
+        ref_type = "qc" if cfg.reference_mode == ir_mod.REF_SPIKE_MEAN else "cal"
         cals = [(sr.sample.sample_name, sr.cal_level, r.ratio if _usable_for_reference(r) else None)
-                for sr, r in rs if r is not None and sr.sample_type == "cal"]
+                for sr, r in rs if r is not None and sr.sample_type == ref_type]
         ref = ir_mod.compute_reference(cals, cfg)
         refs[a.name] = ref
         for sr, r in rs:
@@ -451,17 +461,20 @@ def apply_ion_ratio(samples: list[SampleResult], s: Settings) -> dict[str, ir_mo
                                     f"aralık %{j.low:.1f}–%{j.high:.1f}, sapma {j.deviation:+.0f}%)."))
             elif j.decision == ir_mod.NA and j.ratio is not None and ref.value is None:
                 why = ("sabit referans oran metotta girilmemiş" if cfg.reference_mode == ir_mod.REF_FIXED
+                       else "seride geçerli spike/QC numunesi yok" if ref_type == "qc"
                        else "seride geçerli kalibratör yok")
                 r.flags.append(Flag(WARN, "ION_RATIO_NO_REF", f"Referans iyon oranı hesaplanamadı ({why}); karar NA."))
-            if ref.mode == ir_mod.REF_CAL_MEAN and ref.n == 1:
-                own = sr.sample_type == "cal" and j.ratio is not None and j.reference is not None and abs(j.ratio - j.reference) < 1e-9
+            if ref.mode != ir_mod.REF_FIXED and ref.n == 1:
+                own = sr.sample_type == ref_type and j.ratio is not None and j.reference is not None and abs(j.ratio - j.reference) < 1e-9
                 r.flags.append(Flag(INFO, "ION_RATIO_FEW_CAL",
-                                    "Referans yalnız 1 kalibratörden hesaplandı" +
+                                    ("Referans yalnız 1 spike numunesinden hesaplandı" if ref_type == "qc"
+                                     else "Referans yalnız 1 kalibratörden hesaplandı") +
                                     (" (bu numunenin kendisi); karar anlamlı değil." if own else "; karar sınırlı güvenilir.")))
             if ref.rsd is not None and ref.rsd > s.ratio_rsd_warn_pct:
-                lvl = WARN if sr.sample_type == "cal" else INFO
+                lvl = WARN if sr.sample_type == ref_type else INFO
+                src = "Spike" if ref_type == "qc" else "Kalibratör"
                 r.flags.append(Flag(lvl, "ION_RATIO_RSD",
-                                    f"Kalibratör oranlarının RSD'si %{ref.rsd:.0f} (> %{s.ratio_rsd_warn_pct:g})."))
+                                    f"{src} oranlarının RSD'si %{ref.rsd:.0f} (> %{s.ratio_rsd_warn_pct:g})."))
     return refs
 
 
@@ -502,7 +515,9 @@ def matrix_summary(samples: list[SampleResult]) -> list[dict]:
                  r.ion.deviation if (r is not None and r.ion) else None) for sr, r in qc_res],
             blank=[(sr.sample.sample_name, r.quant.area if (r is not None and _found(r)) else None,
                     r.quant.sn if (r is not None and _found(r)) else None) for sr, r in bl_res],
-            blank_pct=blank_pct, matrix_fail="FAIL" in decisions, note="; ".join(notes)))
+            blank_pct=blank_pct, matrix_fail="FAIL" in decisions, note="; ".join(notes),
+            recovery=[(sr.sample.sample_name, r.recovery if r is not None else None, sr.spike_conc)
+                      for sr, r in qc_res]))
     return rows
 
 
@@ -590,6 +605,38 @@ def apply_calibration(samples: list[SampleResult], s: Settings) -> dict[str, cal
     return curves
 
 
+REC_CODES = ("RECOVERY_OUT", "RECOVERY_INFO", "RECOVERY_NO_SPIKE")
+
+
+def apply_recovery(samples: list[SampleResult], s: Settings) -> None:
+    """QC/spike: geri kazanım = (bulunan − blank ortalaması) / eklenen × 100."""
+    if not samples:
+        return
+    blanks = [sr for sr in samples if sr.sample_type == "blank"]
+    for a in [r.analyte for r in samples[0].results]:
+        bl = [sr.get(a.name) for sr in blanks]
+        bl_conc = [r.conc for r in bl if r is not None and _found(r) and r.conc is not None]
+        blank_mean = (sum(bl_conc) / len(bl_conc)) if (s.recovery_subtract_blank and bl_conc) else 0.0
+        for sr in samples:
+            r = sr.get(a.name)
+            if r is None:
+                continue
+            r.flags = [f for f in r.flags if f.code not in REC_CODES]
+            r.recovery = None
+            if sr.sample_type != "qc" or a.is_istd or r.conc is None or not _found(r):
+                continue
+            if not sr.spike_conc:
+                r.flags.append(Flag(INFO, "RECOVERY_NO_SPIKE", "Geri kazanım için eklenen konsantrasyonu girin."))
+                continue
+            r.recovery = 100.0 * (r.conc - blank_mean) / sr.spike_conc
+            bl_txt = f", blank ortalaması {blank_mean:.4g} çıkarıldı" if blank_mean else ""
+            if not (s.recovery_min_pct <= r.recovery <= s.recovery_max_pct):
+                r.flags.append(Flag(WARN, "RECOVERY_OUT", f"Geri kazanım %{r.recovery:.0f} (kabul %{s.recovery_min_pct:g}–"
+                                                          f"%{s.recovery_max_pct:g}{bl_txt})."))
+            else:
+                r.flags.append(Flag(INFO, "RECOVERY_INFO", f"Geri kazanım %{r.recovery:.0f}{bl_txt}."))
+
+
 def refresh_batch(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.Reference]:
     """Seri düzeyindeki tüm kontrolleri yeniler: ISTD bağlantısı, ISTD sapması, iyon oranı, matriks, kalibrasyon."""
     for sr in samples:
@@ -598,4 +645,5 @@ def refresh_batch(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.
     refs = apply_ion_ratio(samples, s)
     apply_matrix_checks(samples, s)
     apply_calibration(samples, s)
+    apply_recovery(samples, s)
     return refs

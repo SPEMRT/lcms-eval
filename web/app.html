@@ -194,6 +194,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         <select id="sampleType"></select>
         <div id="calConcBox"><label for="calConcInput">Konsantrasyon <span class="unitLbl"></span></label>
         <input id="calConcInput" type="number" step="any" min="0" placeholder="ör. 0.05"></div>
+        <div id="spikeBox"><label for="spikeConcInput">Eklenen konsantrasyon (spike) <span class="unitLbl"></span></label>
+        <input id="spikeConcInput" type="number" step="any" min="0" placeholder="ör. 0.5"></div>
         <div id="dilBox"><label for="dilutionInput">Seyreltme faktörü</label>
         <input id="dilutionInput" type="number" step="any" min="0" value="1"></div>
         <p class="note">Kalibratörler eğriyi ve iyon oranı referansını belirler; konsantrasyonlar Kalibrasyon sekmesinden de girilebilir.</p>
@@ -304,6 +306,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <p><b>4.</b> <kbd>↑</kbd> <kbd>↓</kbd> analitler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer. Yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = onaylandı, gri = pik yok.</p>
       <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
       <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi soldaki panelden değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
+      <p><b>Geri kazanım:</b> Spike'lı matriksi <b>QC / Spike</b> yapın ve soldaki panelde eklenen konsantrasyonu girin. Geri kazanım = (bulunan − blank matriks ortalaması) / eklenen × 100; kabul aralığı Ayarlar'dan (%70–120). İyon oranı referansı Ayarlar'dan (tümü) veya Metot sekmesinden (madde bazında) "spike'lı matriks ortalaması" yapılabilir.</p>
       <p><b>Matriks:</b> MeOH kalibratörleri referansı belirler. Spike'lı matriks numunelerini <b>QC / Spike</b>, analitsiz matriksi <b>Blank</b> olarak işaretleyin. Seri özeti → Matriks kontrolü, her analit için spike oranının kalibratör referansına uyup uymadığını ve blank'ta sinyal olup olmadığını gösterir. Spike'ta da FAIL olan analitlerde numune FAIL'lerine "matriks etkisi olabilir" notu eklenir. Pik, kendi yüksekliğinden yüksek bir arka planın üstündeyse "yüksek arka plan" uyarısı çıkar.</p>
       <p class="disclaimer">Uyarılar yalnızca analist incelemesini yönlendirir; valide metot veya laboratuvar kararının yerine geçmez. Metot dosyası TASLAK ise geçişler ve beklenen değerler doğrulanmalıdır.</p>
     </div>
@@ -355,7 +358,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 
   function reevaluate(sr, m) {
     const n = C.evaluateSample(sr.file, m, state.settings);
-    n.sampleType = sr.sampleType; n.calLevel = sr.calLevel; n.calConc = sr.calConc; n.dilution = sr.dilution;
+    n.sampleType = sr.sampleType; n.calLevel = sr.calLevel; n.calConc = sr.calConc; n.dilution = sr.dilution; n.spikeConc = sr.spikeConc;
     const ex = new Set(sr.results.filter((r) => r.calExcluded).map((r) => r.analyte.name));
     n.results.forEach((r) => { if (ex.has(r.analyte.name)) r.calExcluded = true; });
     return n;
@@ -508,7 +511,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   function renderSampleMeta() {
     const sr = curSample(); $("sampleMeta").hidden = !sr; if (!sr) return;
     $("sampleType").value = sr.sampleType;
-    $("calConcBox").hidden = sr.sampleType !== "cal"; $("dilBox").hidden = sr.sampleType === "cal";
+    $("calConcBox").hidden = sr.sampleType !== "cal"; $("dilBox").hidden = sr.sampleType === "cal"; $("spikeBox").hidden = sr.sampleType !== "qc";
+    $("spikeConcInput").value = sr.spikeConc === null || sr.spikeConc === undefined ? "" : sr.spikeConc;
     $("calConcInput").value = sr.calConc === null || sr.calConc === undefined ? "" : sr.calConc;
     $("dilutionInput").value = sr.dilution || 1;
     document.querySelectorAll(".unitLbl").forEach((el) => { el.textContent = state.settings.conc_unit ? "(" + state.settings.conc_unit + ")" : ""; });
@@ -528,11 +532,14 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     sr.sampleType = $("sampleType").value;
     if (sr.sampleType === "cal") setCalConc(sr, $("calConcInput").value); else { sr.calConc = null; }
     const d = parseFloat($("dilutionInput").value.replace(",", ".")); sr.dilution = isFinite(d) && d > 0 ? d : 1;
+    if (sr.sampleType === "qc") { const sp = parseFloat(String($("spikeConcInput").value).replace(",", ".")); sr.spikeConc = isFinite(sp) && sp > 0 ? sp : null; }
+    else sr.spikeConc = null;
     batchChanged();
   }
   $("sampleType").addEventListener("change", sampleMetaChanged);
   $("calConcInput").addEventListener("change", sampleMetaChanged);
   $("dilutionInput").addEventListener("change", sampleMetaChanged);
+  $("spikeConcInput").addEventListener("change", sampleMetaChanged);
   function renderSamples() {
     renderSampleMeta();
     const box = $("sampleList");
@@ -759,6 +766,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       const sr = curSample(), c = r.curve;
       const sub = sr.sampleType === "cal"
         ? `kalibratör: ${fmtConc(sr.calConc)}${unitTxt()} · geri hesap doğruluğu ${r.calAccuracy !== null ? "%" + r.calAccuracy.toFixed(0) : "—"}${r.calExcluded ? " · eğriden çıkarıldı" : ""}`
+        : sr.sampleType === "qc" ? `eklenen: ${sr.spikeConc ? fmtConc(sr.spikeConc) + unitTxt() : "girilmedi (sol panel)"} · geri kazanım ${r.recovery !== null ? "%" + r.recovery.toFixed(0) + " (kabul %" + state.settings.recovery_min_pct + "–" + state.settings.recovery_max_pct + ")" : "—"}`
         : `eğri: ${c ? c.n + " nokta, R² " + (c.r2 !== null ? c.r2.toFixed(4) : "—") + ", aralık " + fmtConc(c.xmin) + "–" + fmtConc(c.xmax) : "yok"}${(sr.dilution || 1) !== 1 ? " · seyreltme ×" + sr.dilution : ""}`;
       h += `<div class="ro" style="border-left:3px solid var(--ok-fg)"><span class="t">Konsantrasyon</span><span class="big">${r.conc === null || r.markedAbsent ? "—" : fmtConc(r.conc) + unitTxt()}</span><span class="v">${esc(sub)}</span><button class="link" id="jumpCal">Eğriyi göster</button></div>`;
     }
@@ -985,13 +993,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     const nq = state.samples.filter((sr) => sr.sampleType === "qc").length, nb = state.samples.filter((sr) => sr.sampleType === "blank").length;
     $("mxNote").textContent = `${nq} spike/QC · ${nb} blank` + (nq + nb ? "" : " — soldaki panelden numune tipini 'QC / Spike' veya 'Blank' yapın");
     if (!state.samples.length || !(nq + nb)) { t.innerHTML = ""; return; }
-    let h = "<thead><tr><th>Analit</th><th class='n'>Kalibratör ref. %</th><th>Spike/QC oranı % (karar, sapma)</th><th>Blank quant alanı</th><th class='n'>Blank / spike %</th><th>Değerlendirme</th></tr></thead><tbody>";
+    let h = "<thead><tr><th>Analit</th><th class='n'>İyon oranı ref. %</th><th>Spike/QC oranı % (karar, sapma)</th><th>Blank quant alanı</th><th class='n'>Blank / spike %</th><th class='n'>Geri kazanım %</th><th>Değerlendirme</th></tr></thead><tbody>";
     for (const row of C.matrixSummary(state.samples)) {
       if (row.isIstd) continue;
       const qc = row.qc.map(([n, v, d, dv]) => `${v === null ? "—" : v.toFixed(1)} ${d ? `<span class="dec dec-${d}">${d}</span>` : ""}${dv !== null ? " " + (dv >= 0 ? "+" : "") + dv.toFixed(0) + "%" : ""}`).join("<br>");
       const bl = row.blank.map(([n, ar]) => (ar === null ? "pik yok" : fmtInt(ar))).join("<br>");
       const cls = /FAIL|bulunamadı|NA/.test(row.note) ? "st-warn" : /blank/.test(row.note) ? "st-warn" : row.note === "uygun" ? "st-ok" : "";
-      h += `<tr><td>${esc(row.analyte)}</td><td class="n">${fmt(row.reference, 1)}</td><td class="n">${qc}</td><td class="n">${bl}</td><td class="n">${fmt(row.blankPct, 0)}</td><td class="fl"><span class="pill ${cls}">${esc(row.note)}</span></td></tr>`;
+      h += `<tr><td>${esc(row.analyte)}</td><td class="n">${fmt(row.reference, 1)}</td><td class="n">${qc}</td><td class="n">${bl}</td><td class="n">${fmt(row.blankPct, 0)}</td><td class="n">${row.recovery.map(([, v]) => (v === null ? "—" : `<span class="dec ${v < state.settings.recovery_min_pct || v > state.settings.recovery_max_pct ? "dec-FAIL" : "dec-PASS"}">${v.toFixed(0)}</span>`)).join("<br>")}</td><td class="fl"><span class="pill ${cls}">${esc(row.note)}</span></td></tr>`;
     }
     t.innerHTML = h + "</tbody>";
   }
@@ -1019,7 +1027,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   // ---------------------------------------------------------------- metot
   const MFIELDS = [["expectedRt", "Bekl. RT"], ["rtTol", "RT tol. ±"], ["searchWindowMin", "Arama ±dk"], ["boundaryPct", "Sınır %"],
     ["expectedRatio", "Sabit ref. oran %"], ["ratioTol", "Oran tol. ±%"]];
-  const MSELECTS = [["ratioRefMode", "Referans", [["", "varsayılan"], ["calibrator_mean", "kalibratör ort."], ["fixed", "sabit"]]],
+  const MSELECTS = [["ratioRefMode", "Referans", [["", "varsayılan"], ["calibrator_mean", "kalibratör ort."], ["spike_mean", "spike ort."], ["fixed", "sabit"]]],
     ["ratioTolMode", "Tol. modu", [["", "varsayılan"], ["fixed", "sabit"], ["tiered", "kademeli"]]],
     ["ratioBasis", "Oran bazı", [["", "varsayılan"], ["area", "alan"], ["height", "yükseklik"]]]];
   const MINT = [["baselineMode", "Baz çizgisi", [["", "varsayılan"], ["linear", "doğrusal"], ["zero", "sıfır"]]],
@@ -1101,7 +1109,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     ratio_reference_mode: "Referans oran", ratio_rsd_warn_pct: "Kalibratör oran RSD uyarı eşiği (%)", qualifier_rule: "Birden fazla qualifier kuralı",
     cal_model: "Kalibrasyon modeli", cal_weighting: "Kalibrasyon ağırlığı", cal_accuracy_pct: "Kalibratör doğruluk sınırı (±%)",
     cal_accuracy_lloq_pct: "En düşük kalibratörde doğruluk sınırı (±%)", cal_min_r2: "En az R²", cal_min_points: "En az kalibratör sayısı",
-    conc_unit: "Konsantrasyon birimi",
+    conc_unit: "Konsantrasyon birimi", recovery_min_pct: "Geri kazanım alt sınırı (%)", recovery_max_pct: "Geri kazanım üst sınırı (%)",
+    recovery_subtract_blank: "Geri kazanımda blank matriks konsantrasyonunu çıkar",
     max_background_ratio: "Yüksek arka plan eşiği (baseline / pik yüksekliği)",
   };
   const SCHOICES = {
@@ -1110,7 +1119,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     baseline_mode: [["linear", "Doğrusal (vadiden vadiye)"], ["zero", "Sıfır"]],
     ratio_tolerance_mode: [["fixed", "Sabit (göreli ±%)"], ["tiered", "Kademeli (2002/657/EC)"]],
     ratio_basis: [["area", "Alan"], ["height", "Yükseklik"]],
-    ratio_reference_mode: [["calibrator_mean", "Serideki kalibratör ortalaması"], ["fixed", "Sabit (metottaki değer)"]],
+    ratio_reference_mode: [["calibrator_mean", "Serideki MeOH kalibratörlerinin ortalaması"], ["spike_mean", "Serideki spike'lı matriks (QC/Spike) ortalaması"], ["fixed", "Sabit (metottaki değer)"]],
     qualifier_rule: [["all", "Tüm qualifier'lar PASS"], ["any", "En az biri PASS"]],
     cal_model: [["linear", "Doğrusal"], ["quadratic", "İkinci derece"]],
     cal_weighting: [["none", "Ağırlıksız"], ["1/x", "1/x"], ["1/x2", "1/x²"]],
@@ -1146,7 +1155,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     "Baz çizgisi", "Quant alan", "Quant yükseklik", "S/N", "Tailing (USP)", "Qual apeks RT", "Qual alan", "Qual yükseklik", "Oran bazı", "İyon oranı %",
     "Yükseklik oranı % (kontrol)",
     "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)", "İyon oranı kararı", "ISTD", "ISTD alan", "Alan/ISTD",
-    "Konsantrasyon", "Birim", "Seyreltme", "Kal. konsantrasyonu", "Kal. doğruluk %", "Entegrasyon", "Durum",
+    "Konsantrasyon", "Birim", "Seyreltme", "Kal. konsantrasyonu", "Kal. doğruluk %", "Eklenen kons. (spike)", "Geri kazanım %", "Entegrasyon", "Durum",
     "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"];
   const rn = (v, d = 3) => (v === null || v === undefined || !isFinite(v) ? null : +(+v).toFixed(d));
   function xrow(sr, r) {
@@ -1159,7 +1168,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       abs ? null : rn(C.ratio(r), 1), abs ? null : rn(C.heightRatio(r), 1), rn(j && j.reference, 1), rn(j && j.low, 1), rn(j && j.high, 1), rn(j && j.deviation, 1), C.ionDecision(r) || null,
       a.istd, rn(r.istdArea, 0), abs ? null : rn(C.response(r), 5),
       abs ? null : rn(r.conc, 4), r.conc !== null ? state.settings.conc_unit || null : null, sr.sampleType !== "cal" ? sr.dilution || 1 : null,
-      sr.sampleType === "cal" ? sr.calConc : null, rn(r.calAccuracy, 1), C.isManual(r) ? "Manuel" : "Otomatik", C.status(r),
+      sr.sampleType === "cal" ? sr.calConc : null, rn(r.calAccuracy, 1), sr.sampleType === "qc" ? sr.spikeConc : null, rn(r.recovery, 1),
+      C.isManual(r) ? "Manuel" : "Otomatik", C.status(r),
       r.flags.filter((f) => f.level !== "bilgi").map((f) => f.message).join(" | "), lf("R. Time"), lf("Start Time"), lf("End Time"), lf("Area")];
   }
   $("exportBtn").addEventListener("click", async () => {
@@ -1185,10 +1195,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         cfg.toleranceMode === "tiered" ? "kademeli" : +(cfg.tolerance * 100).toFixed(1), cfg.excludeCalLevels.join("|"), ref ? ref.excluded.join("; ") : ""]);
     });
     X.utils.book_append_sheet(wb, sheet(refRows), "İyon oranı referansları");
-    const mxRows = [["Analit", "Kalibratör referansı %", "n kal.", "Spike/QC oranları % (karar, sapma)", "Blank quant alanı", "Blank / spike alan %", "Değerlendirme"]];
+    const mxRows = [["Analit", "İyon oranı referansı %", "n", "Spike/QC oranları % (karar, sapma)", "Blank quant alanı", "Blank / spike alan %", "Geri kazanım %", "Değerlendirme"]];
     C.matrixSummary(state.samples).filter((row) => !row.isIstd).forEach((row) => mxRows.push([row.analyte, rn(row.reference, 1), row.refN,
       row.qc.map(([n, v, d, dv]) => `${n}: ${v === null ? "—" : v.toFixed(1)} (${d || "—"}${dv !== null ? ", " + (dv >= 0 ? "+" : "") + dv.toFixed(0) + "%" : ""})`).join("; "),
-      row.blank.map(([n, ar]) => `${n}: ${ar === null ? "pik yok" : Math.round(ar)}`).join("; "), rn(row.blankPct, 1), row.note]));
+      row.blank.map(([n, ar]) => `${n}: ${ar === null ? "pik yok" : Math.round(ar)}`).join("; "), rn(row.blankPct, 1),
+      row.recovery.map(([n, v]) => `${n}: ${v === null ? "—" : Math.round(v)}`).join("; "), row.note]));
     X.utils.book_append_sheet(wb, sheet(mxRows), "Matriks kontrolü");
     const calRows = [["Madde", "Model", "Ağırlık", "a2", "a1 (eğim)", "a0 (kesişim)", "R²", "n", "Aralık", "Noktalar (kons.: doğruluk %)", "LabSolutions eğrisi (metot)"]];
     state.samples[0].results.forEach((r0) => {

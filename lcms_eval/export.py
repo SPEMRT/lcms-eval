@@ -25,6 +25,7 @@ COLUMNS = ["Numune", "Numune tipi", "Kal. seviyesi", "Dosya", "Analit", "Tip", "
            "Oran bazı", "İyon oranı %", "Yükseklik oranı % (kontrol)", "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)",
            "İyon oranı kararı", "ISTD", "ISTD alan", "Alan/ISTD",
            "Konsantrasyon", "Birim", "Seyreltme", "Kal. konsantrasyonu", "Kal. doğruluk %",
+           "Eklenen kons. (spike)", "Geri kazanım %",
            "Entegrasyon", "Durum", "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"]
 
 
@@ -58,6 +59,7 @@ def result_row(sr: SampleResult, r: AnalyteResult, unit: str = "") -> list:
         None if absent else _r(r.conc, 4), unit if r.conc is not None else None,
         sr.dilution if sr.sample_type != "cal" else None, sr.cal_conc if sr.sample_type == "cal" else None,
         _r(r.cal_accuracy, 1),
+        sr.spike_conc if sr.sample_type == "qc" else None, _r(r.recovery, 1),
         "Manuel" if r.manual else "Otomatik", r.status,
         " | ".join(f.message for f in r.flags if f.level != "bilgi"),
         lsnum("R. Time"), lsnum("Start Time"), lsnum("End Time"), lsnum("Area"),
@@ -140,15 +142,16 @@ def export_excel(samples: list[SampleResult], method: Method, settings: Settings
 
     from .evaluate import matrix_summary
     wsm2 = wb.create_sheet("Matriks kontrolü")
-    _header(wsm2, ["Analit", "Kalibratör referansı %", "n kal.", "Spike/QC oranları % (karar, sapma)",
-                   "Blank quant alanı", "Blank / spike alan %", "Değerlendirme"])
+    _header(wsm2, ["Analit", "İyon oranı referansı %", "n", "Spike/QC oranları % (karar, sapma)",
+                   "Blank quant alanı", "Blank / spike alan %", "Geri kazanım %", "Değerlendirme"])
     for row in matrix_summary(samples):
         if row["is_istd"]:
             continue
         qc = "; ".join(f"{n}: {('%.1f' % v) if v is not None else '—'} ({d or '—'}"
                        f"{(', %+.0f%%' % dv) if dv is not None else ''})" for n, v, d, dv in row["qc"])
         bl = "; ".join(f"{n}: {('%.0f' % ar) if ar is not None else 'pik yok'}" for n, ar, _ in row["blank"])
-        wsm2.append([row["analyte"], _r(row["reference"], 1), row["ref_n"], qc, bl, _r(row["blank_pct"], 1), row["note"]])
+        rec = "; ".join(f"{n}: {('%.0f' % v) if v is not None else '—'}" for n, v, _ in row["recovery"])
+        wsm2.append([row["analyte"], _r(row["reference"], 1), row["ref_n"], qc, bl, _r(row["blank_pct"], 1), rec, row["note"]])
     _autosize(wsm2)
 
     wsc = wb.create_sheet("Kalibrasyon")

@@ -69,6 +69,14 @@ Renkler: yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi 
    ağırlıksız, 1/x, 1/x². Kalibratör geri hesap doğruluğu ±%15 (en düşük seviyede ±%20), R² ≥ 0.99, en az 5 nokta
    kontrol edilir; noktalar eğriden çıkarılabilir. Numune konsantrasyonu × seyreltme faktörü; aralık dışı uyarısı.
 
+## Geri kazanım ve matrikse uygun iyon oranı referansı
+* Spike'lı matriks numunesini **QC / Spike** yapın, sol panelde **eklenen konsantrasyonu** girin.
+  Geri kazanım = (bulunan − blank matriks konsantrasyonu ortalaması) / eklenen × 100; kabul %70–120 (Ayarlar).
+  Blank çıkarma Ayarlar'dan kapatılabilir.
+* İyon oranı referansı: **MeOH kalibratör ortalaması** (varsayılan), **spike'lı matriks (QC/Spike) ortalaması**
+  veya **sabit**. Ayarlar'dan tümü için, Metot sekmesinden madde bazında seçilir (`ion_ratio_reference_mode`:
+  `calibrator_mean` | `spike_mean` | `fixed`; boşsa Ayarlar).
+
 ## Metot dosyası (`methods/*.csv`)
 Excel ile düzenlenebilir. Program açılışta `methods` klasöründeki ilk CSV'yi yükler.
 

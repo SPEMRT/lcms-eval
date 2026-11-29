@@ -85,6 +85,5 @@ def fill_qualifiers(m: Method, raw: LabSolutionsFile, ratio_tolerance_pct: float
             a.notes = (a.notes + " " if a.notes else "") + f"Event {qt.event}'te {len(others)} qualifier adayı; ilki seçildi."
         if a.ratio_tol is None and not a.is_istd:
             a.ratio_tol = ratio_tolerance_pct
-        a.ratio_ref_mode = a.ratio_ref_mode or "calibrator_mean"
         n += 1
     return n

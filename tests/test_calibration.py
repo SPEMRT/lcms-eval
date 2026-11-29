@@ -105,3 +105,31 @@ def test_batch_calibration_and_concentration():
     fent[2].cal_excluded = True                                     # tek seviye kalırsa eğri kurulamaz
     refresh_batch(srs, s)
     assert fent[3].curve is None and any(f.code == "CAL_NONE" for f in fent[3].flags)
+
+
+@needs_data
+def test_recovery_and_spike_reference():
+    from lcms_eval.evaluate import Settings, evaluate_sample, refresh_batch
+    from lcms_eval.method import load_method
+    m = load_method(next((ROOT / "methods").glob("*.csv")))
+    files = sorted((ROOT / "sample_data").glob("*.txt"))
+    s = Settings()
+    srs = [evaluate_sample(read_labsolutions_txt(f), m, s) for f in files]
+    srs[2].sample_type, srs[2].spike_conc = "qc", 0.05      # 018: spike gibi (bilinen 0.05)
+    srs[3].sample_type = "blank"                             # MCX: blank gibi (yalnız test için)
+    refresh_batch(srs, s)
+    fq, fb = srs[2].get("Fentanyl"), srs[3].get("Fentanyl")
+    assert fq.recovery == pytest.approx(100 * (fq.conc - fb.conc) / 0.05)
+    s2 = Settings(recovery_subtract_blank=False)
+    refresh_batch(srs, s2)
+    assert fq.recovery == pytest.approx(100 * fq.conc / 0.05)
+    assert any(f.code in ("RECOVERY_INFO", "RECOVERY_OUT") for f in fq.flags)
+    # iyon oranı referansı spike'lı matriksten
+    s3 = Settings(ratio_reference_mode="spike_mean")
+    refresh_batch(srs, s3)
+    assert fq.ion_ref.mode == "spike_mean" and fq.ion_ref.n == 1
+    assert fq.ion.reference == pytest.approx(fq.ratio)
+    assert any(f.code == "ION_RATIO_FEW_CAL" and "spike" in f.message for f in fq.flags)
+    srs[2].spike_conc = None
+    refresh_batch(srs, s)
+    assert fq.recovery is None and any(f.code == "RECOVERY_NO_SPIKE" for f in fq.flags)

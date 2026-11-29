@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 PASS, FAIL, NA = "PASS", "FAIL", "NA"
 BASIS_AREA, BASIS_HEIGHT = "area", "height"
-REF_CAL_MEAN, REF_FIXED = "calibrator_mean", "fixed"
+REF_CAL_MEAN, REF_FIXED, REF_SPIKE_MEAN = "calibrator_mean", "fixed", "spike_mean"
 TOL_FIXED, TOL_TIERED = "fixed", "tiered"
 RULE_ALL, RULE_ANY = "all", "any"
 
@@ -101,10 +101,10 @@ def compute_reference(calibrators: list[tuple[str, str | None, float | None]],
         else:
             used.append(ratio)
     if not used:
-        return Reference(None, 0, [], None, skipped, REF_CAL_MEAN)
+        return Reference(None, 0, [], None, skipped, cfg.reference_mode)
     mean = statistics.fmean(used)
     rsd = 100.0 * statistics.stdev(used) / mean if len(used) > 1 and mean > 0 else None
-    return Reference(mean, len(used), used, rsd, skipped, REF_CAL_MEAN)
+    return Reference(mean, len(used), used, rsd, skipped, cfg.reference_mode)
 
 
 def judge(ratio: float | None, reference: float | None, cfg: IonRatioConfig) -> Judgement:

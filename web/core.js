@@ -395,7 +395,7 @@
     ratio_tolerance_pct: 30, ratio_tolerance_mode: "fixed", ratio_basis: "area", ratio_reference_mode: "calibrator_mean",
     ratio_rsd_warn_pct: 20, qualifier_rule: "all",
     cal_model: "linear", cal_weighting: "none", cal_accuracy_pct: 15, cal_accuracy_lloq_pct: 20, cal_min_r2: 0.99,
-    cal_min_points: 5, conc_unit: "",
+    cal_min_points: 5, conc_unit: "", recovery_min_pct: 70, recovery_max_pct: 120, recovery_subtract_blank: true,
   });
   function integrationParams(a, s) {
     const pick = (k, ak) => (a && a[ak] !== null && a[ak] !== undefined && a[ak] !== "" ? a[ak] : s[k]);
@@ -458,7 +458,7 @@
     const ql = pickTrace(file, a.qualQ1, a.qualQ3, a.expectedRt);
     const r = { analyte: a, quantTrace: qt, qualTrace: ql, quant: null, qual: null, flags: [],
       reviewed: false, markedAbsent: false, lsRef: lsRow(file, a), istdArea: null, ratioBasis: "area", ion: null, ionRef: null,
-      conc: null, curve: null, calAccuracy: null, calExcluded: false };
+      conc: null, curve: null, calAccuracy: null, calExcluded: false, recovery: null };
     if (qt) autoIntegrate(r, s);
     updateFlags(r, s);
     return r;
@@ -544,8 +544,9 @@
   }
   function evaluateSample(file, method, s) {
     const sr = { file, results: method.analytes.map((a) => evaluateAnalyte(file, a, s)),
-      sampleType: guessSampleType(file.sampleName), calLevel: guessLevel(file.sampleName), calConc: null, dilution: 1 };
+      sampleType: guessSampleType(file.sampleName), calLevel: guessLevel(file.sampleName), calConc: null, dilution: 1, spikeConc: null };
     if (sr.sampleType === "cal" && sr.calLevel) { const mm = /^\s*(\d+(?:[.,]\d+)?)/.exec(sr.calLevel); sr.calConc = mm ? parseFloat(mm[1].replace(",", ".")) : null; }
+    if (sr.sampleType === "qc" && sr.calLevel) { const mm = /^\s*(\d+(?:[.,]\d+)?)/.exec(sr.calLevel); sr.spikeConc = mm ? parseFloat(mm[1].replace(",", ".")) : null; }
     linkIstd(sr);
     return sr;
   }
@@ -588,11 +589,11 @@
         else if (ratio === null || !isFinite(ratio) || ratio < 0) skipped.push(`${name} (oran yok / integrasyon başarısız)`);
         else used.push(ratio);
       }
-      if (!used.length) return { value: null, n: 0, values: [], rsd: null, excluded: skipped, mode: "calibrator_mean" };
+      if (!used.length) return { value: null, n: 0, values: [], rsd: null, excluded: skipped, mode: cfg.referenceMode };
       const mean = used.reduce((a, b) => a + b, 0) / used.length;
       let rsd = null;
       if (used.length > 1 && mean > 0) rsd = 100 * Math.sqrt(used.reduce((a, b) => a + (b - mean) ** 2, 0) / (used.length - 1)) / mean;
-      return { value: mean, n: used.length, values: used, rsd, excluded: skipped, mode: "calibrator_mean" };
+      return { value: mean, n: used.length, values: used, rsd, excluded: skipped, mode: cfg.referenceMode };
     }
     function judge(ratio, ref, cfg) {
       if (ratio === null) return { decision: "NA", ratio: null, reference: ref, low: null, high: null, deviation: null, tolerance: null, reason: "oran hesaplanamadı" };
@@ -640,7 +641,8 @@
       const cfg = ratioConfig(a, s);
       for (const [, r] of rs) { if (!r) continue; r.ratioBasis = cfg.ratioBasis; r.flags = r.flags.filter((f) => !ION_CODES.includes(f.code)); r.ion = null; r.ionRef = null; }
       if (a.qualQ1 === null) continue;
-      const cals = rs.filter(([sr, r]) => r && sr.sampleType === "cal").map(([sr, r]) => [sr.file.sampleName, sr.calLevel, usableForRef(r) ? ratio(r) : null]);
+      const refType = cfg.referenceMode === "spike_mean" ? "qc" : "cal";
+      const cals = rs.filter(([sr, r]) => r && sr.sampleType === refType).map(([sr, r]) => [sr.file.sampleName, sr.calLevel, usableForRef(r) ? ratio(r) : null]);
       const ref = IR.computeReference(cals, cfg);
       refs[a.name] = ref;
       for (const [sr, r] of rs) {
@@ -652,13 +654,13 @@
         if (j.decision === "FAIL")
           r.flags.push({ level: WARN, code: "ION_RATIO_FAIL", message: `İyon oranı uyumsuz, doğrulanamadı: %${j.ratio.toFixed(1)} (referans %${j.reference.toFixed(1)}, aralık %${j.low.toFixed(1)}–%${j.high.toFixed(1)}, sapma ${sgn(j.deviation, 0)}%).` });
         else if (j.decision === "NA" && j.ratio !== null && ref.value === null)
-          r.flags.push({ level: WARN, code: "ION_RATIO_NO_REF", message: `Referans iyon oranı hesaplanamadı (${cfg.referenceMode === "fixed" ? "sabit referans oran metotta girilmemiş" : "seride geçerli kalibratör yok"}); karar NA.` });
-        if (ref.mode === "calibrator_mean" && ref.n === 1) {
-          const own = sr.sampleType === "cal" && j.ratio !== null && j.reference !== null && Math.abs(j.ratio - j.reference) < 1e-9;
-          r.flags.push({ level: INFO, code: "ION_RATIO_FEW_CAL", message: "Referans yalnız 1 kalibratörden hesaplandı" + (own ? " (bu numunenin kendisi); karar anlamlı değil." : "; karar sınırlı güvenilir.") });
+          r.flags.push({ level: WARN, code: "ION_RATIO_NO_REF", message: `Referans iyon oranı hesaplanamadı (${cfg.referenceMode === "fixed" ? "sabit referans oran metotta girilmemiş" : refType === "qc" ? "seride geçerli spike/QC numunesi yok" : "seride geçerli kalibratör yok"}); karar NA.` });
+        if (ref.mode !== "fixed" && ref.n === 1) {
+          const own = sr.sampleType === refType && j.ratio !== null && j.reference !== null && Math.abs(j.ratio - j.reference) < 1e-9;
+          r.flags.push({ level: INFO, code: "ION_RATIO_FEW_CAL", message: (refType === "qc" ? "Referans yalnız 1 spike numunesinden hesaplandı" : "Referans yalnız 1 kalibratörden hesaplandı") + (own ? " (bu numunenin kendisi); karar anlamlı değil." : "; karar sınırlı güvenilir.") });
         }
         if (ref.rsd !== null && ref.rsd > s.ratio_rsd_warn_pct)
-          r.flags.push({ level: sr.sampleType === "cal" ? WARN : INFO, code: "ION_RATIO_RSD", message: `Kalibratör oranlarının RSD'si %${Math.round(ref.rsd)} (> %${s.ratio_rsd_warn_pct}).` });
+          r.flags.push({ level: sr.sampleType === refType ? WARN : INFO, code: "ION_RATIO_RSD", message: `${refType === "qc" ? "Spike" : "Kalibratör"} oranlarının RSD'si %${Math.round(ref.rsd)} (> %${s.ratio_rsd_warn_pct}).` });
       }
     }
     return refs;
@@ -685,7 +687,8 @@
         reference: r0.ionRef ? r0.ionRef.value : null, refN: r0.ionRef ? r0.ionRef.n : 0,
         qc: qcRes.map(([sr, r]) => [sr.file.sampleName, r ? ratio(r) : null, r ? ionDecision(r) : "", r && r.ion ? r.ion.deviation : null]),
         blank: blRes.map(([sr, r]) => [sr.file.sampleName, r && foundPeak(r) ? r.quant.area : null, r && foundPeak(r) ? r.quant.sn : null]),
-        blankPct, matrixFail: decisions.includes("FAIL"), note: notes.join("; ") });
+        blankPct, matrixFail: decisions.includes("FAIL"), note: notes.join("; "),
+        recovery: qcRes.map(([sr, r]) => [sr.file.sampleName, r ? r.recovery : null, sr.spikeConc]) });
     }
     return rows;
   }
@@ -699,12 +702,34 @@
         r.flags.push({ level: INFO, code: "ION_RATIO_MATRIX", message: "Bu analit spike'lı matrikste de iyon oranı FAIL verdi; FAIL matriks etkisinden kaynaklanıyor olabilir (Seri özeti → Matriks kontrolü)." });
     }
   }
+  const REC_CODES = ["RECOVERY_OUT", "RECOVERY_INFO", "RECOVERY_NO_SPIKE"];
+  function applyRecovery(samples, s) {
+    if (!samples.length) return;
+    const blanks = samples.filter((sr) => sr.sampleType === "blank");
+    const get = (sr, n) => sr.results.find((r) => r.analyte.name === n);
+    for (const a of samples[0].results.map((r) => r.analyte)) {
+      const blc = blanks.map((sr) => get(sr, a.name)).filter((r) => r && foundPeak(r) && r.conc !== null).map((r) => r.conc);
+      const blankMean = s.recovery_subtract_blank && blc.length ? blc.reduce((x, y) => x + y, 0) / blc.length : 0;
+      for (const sr of samples) {
+        const r = get(sr, a.name); if (!r) continue;
+        r.flags = r.flags.filter((f) => !REC_CODES.includes(f.code)); r.recovery = null;
+        if (sr.sampleType !== "qc" || isIstd(a) || r.conc === null || !foundPeak(r)) continue;
+        if (!sr.spikeConc) { r.flags.push({ level: INFO, code: "RECOVERY_NO_SPIKE", message: "Geri kazanım için eklenen konsantrasyonu girin." }); continue; }
+        r.recovery = 100 * (r.conc - blankMean) / sr.spikeConc;
+        const blTxt = blankMean ? `, blank ortalaması ${+blankMean.toPrecision(4)} çıkarıldı` : "";
+        if (!(s.recovery_min_pct <= r.recovery && r.recovery <= s.recovery_max_pct))
+          r.flags.push({ level: WARN, code: "RECOVERY_OUT", message: `Geri kazanım %${Math.round(r.recovery)} (kabul %${s.recovery_min_pct}–%${s.recovery_max_pct}${blTxt}).` });
+        else r.flags.push({ level: INFO, code: "RECOVERY_INFO", message: `Geri kazanım %${Math.round(r.recovery)}${blTxt}.` });
+      }
+    }
+  }
   function refreshBatch(samples, s) {
     samples.forEach(linkIstd);
     batchIstdCheck(samples, s);
     const refs = applyIonRatio(samples, s);
     applyMatrixChecks(samples);
     applyCalibration(samples, s);
+    applyRecovery(samples, s);
     return refs;
   }
 
@@ -840,7 +865,6 @@
       a.qualQ1 = others[0].q1; a.qualQ3 = others[0].q3;
       if (others.length > 1) a.notes = (a.notes ? a.notes + " " : "") + `Event ${qt.event}'te ${others.length} qualifier adayı; ilki seçildi.`;
       if (a.ratioTol === null && !isIstd(a)) a.ratioTol = ratioTolerancePct;
-      a.ratioRefMode = a.ratioRefMode || "calibrator_mean";
       n++;
     }
     return n;

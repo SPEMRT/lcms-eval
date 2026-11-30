@@ -399,10 +399,18 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     if (!state.store.list.length && old) { try { const o = JSON.parse(old); state.store.list.push({ name: o.name, text: o.text }); state.store.active = o.name; } catch (e) { /* yok */ } }
     // Sitede hazır gelen metotlar (listede yoksa eklenir; kullanıcının kaydettikleri silinmez)
     const BUILTIN = ["metot_taslak.csv", "metot_drug_nps_TASLAK.csv"];
+    // Hazır metot sitede güncellenirse: kullanıcı değiştirmediyse yeni sürüm alınır, değiştirdiyse onunki korunur.
     for (const [i, name] of BUILTIN.entries()) {
-      if (state.store.list.some((e) => e.name === name)) continue;
-      try { const res = await fetch(name); if (res.ok) state.store.list.splice(i, 0, { name, text: await res.text() }); } catch (e) { /* yok */ }
+      let text = null;
+      try { const res = await fetch(name, { cache: "no-cache" }); if (res.ok) text = await res.text(); } catch (e) { /* yok */ }
+      if (text === null) continue;
+      const e = state.store.list.find((x) => x.name === name);
+      if (!e) { state.store.list.splice(i, 0, { name, text, builtinOrig: text }); continue; }
+      const untouched = e.builtinOrig !== undefined ? e.text === e.builtinOrig : e.text === text;
+      if (untouched) { e.text = text; e.builtinOrig = text; }
+      else if (e.builtinOrig !== text && e.seenUpdate !== text) { e.seenUpdate = text; toast(`'${name}' sitede güncellendi; sizin değiştirdiğiniz sürüm korunuyor.`); }
     }
+    saveStore();
     if (!state.store.list.length) { renderMethodSelect(); $("methodChip").textContent = "Metot yok: 'Metot TXT'den oluştur' veya 'Metot CSV yükle'"; return; }
     activateMethod(state.store.list.some((e) => e.name === state.store.active) ? state.store.active : state.store.list[0].name);
   }

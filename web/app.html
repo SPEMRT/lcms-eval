@@ -768,8 +768,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     if (!C.isIstd(a) && (r.curve || r.conc !== null)) {
       const sr = curSample(), c = r.curve;
       const sub = sr.sampleType === "cal"
-        ? `kalibratör: ${fmtConc(sr.calConc)}${unitTxt()} · geri hesap doğruluğu ${r.calAccuracy !== null ? "%" + r.calAccuracy.toFixed(0) : "—"}${r.calExcluded ? " · eğriden çıkarıldı" : ""}`
-        : sr.sampleType === "qc" ? `eklenen: ${sr.spikeConc ? fmtConc(sr.spikeConc) + unitTxt() : "girilmedi (sol panel)"} · geri kazanım ${r.recovery !== null ? "%" + r.recovery.toFixed(0) + " (kabul %" + state.settings.recovery_min_pct + "–" + state.settings.recovery_max_pct + ")" : "—"}`
+        ? `kalibratör: ${fmtConc(sr.calConc * C.concFactor(a))}${unitTxt()}${C.concFactor(a) !== 1 ? " (girilen × " + C.concFactor(a) + ")" : ""} · geri hesap doğruluğu ${r.calAccuracy !== null ? "%" + r.calAccuracy.toFixed(0) : "—"}${r.calExcluded ? " · eğriden çıkarıldı" : ""}`
+        : sr.sampleType === "qc" ? `eklenen: ${sr.spikeConc ? fmtConc(sr.spikeConc * C.concFactor(a)) + unitTxt() : "girilmedi (sol panel)"} · geri kazanım ${r.recovery !== null ? "%" + r.recovery.toFixed(0) + " (kabul %" + state.settings.recovery_min_pct + "–" + state.settings.recovery_max_pct + ")" : "—"}`
         : `eğri: ${c ? c.n + " nokta, R² " + (c.r2 !== null ? c.r2.toFixed(4) : "—") + ", aralık " + fmtConc(c.xmin) + "–" + fmtConc(c.xmax) : "yok"}${(sr.dilution || 1) !== 1 ? " · seyreltme ×" + sr.dilution : ""}`;
       h += `<div class="ro" style="border-left:3px solid var(--ok-fg)"><span class="t">Konsantrasyon</span><span class="big">${r.conc === null || r.markedAbsent ? "—" : fmtConc(r.conc) + unitTxt()}</span><span class="v">${esc(sub)}</span><button class="link" id="jumpCal">Eğriyi göster</button></div>`;
     }
@@ -895,8 +895,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     const a = state.method && name ? state.method.analytes.find((x) => x.name === name) : null;
     const c = r0 ? r0.curve : null;
     $("calTitle").textContent = name || "Kalibrasyon eğrisi";
-    $("calSub").textContent = a ? `quant ${C.quantLabel(a)} · yanıt = ${a.istd ? "alan / " + a.istd + " alanı" : "alan"}` : "";
-    const pts = c ? c.points : calSamples().filter((sr) => sr.calConc !== null).map((sr) => { const r = sr.results.find((x) => x.analyte.name === name); return [sr.file.sampleName, sr.calConc, r ? C.calResponse(r) : null, true, null, null]; });
+    $("calSub").textContent = a ? `quant ${C.quantLabel(a)} · yanıt = ${a.istd ? "alan / " + a.istd + " alanı" : "alan"}${C.concFactor(a) !== 1 ? " · kons. katsayısı ×" + C.concFactor(a) : ""}` : "";
+    const pts = c ? c.points : calSamples().filter((sr) => sr.calConc !== null).map((sr) => { const r = sr.results.find((x) => x.analyte.name === name); return [sr.file.sampleName, sr.calConc * C.concFactor(a), r ? C.calResponse(r) : null, true, null, null]; });
     const muted = css("--muted"), line = css("--line"), cq = css("--quant"), cls = css("--ls"), cerr = css("--err-fg");
     ctx2.font = "12px " + css("--sans");
     const valid = pts.filter((p) => p[1] !== null && p[2] !== null);
@@ -931,8 +931,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     // nokta tablosu
     const rows = calSamples().map((sr) => {
       const r = sr.results.find((x) => x.analyte.name === name); const y = r ? C.calResponse(r) : null;
-      const acc = r ? r.calAccuracy : null, lim = c && sr.calConc !== null ? C.CAL.accuracyLimit(sr.calConc, c.xmin, state.settings.cal_accuracy_pct, state.settings.cal_accuracy_lloq_pct) : null;
-      return `<tr><td>${esc(sr.file.sampleName)}</td><td class="n">${fmtConc(sr.calConc)}</td><td class="n">${y === null ? "—" : (+y.toPrecision(5))}</td>` +
+      const nom = sr.calConc !== null ? sr.calConc * C.concFactor(a) : null;
+      const acc = r ? r.calAccuracy : null, lim = c && nom !== null ? C.CAL.accuracyLimit(nom, c.xmin, state.settings.cal_accuracy_pct, state.settings.cal_accuracy_lloq_pct) : null;
+      return `<tr><td>${esc(sr.file.sampleName)}</td><td class="n">${fmtConc(nom)}</td><td class="n">${y === null ? "—" : (+y.toPrecision(5))}</td>` +
         `<td class="n">${r && r.conc !== null ? fmtConc(r.conc) : "—"}</td><td class="n">${acc === null ? "—" : `<span class="dec ${lim !== null && Math.abs(acc - 100) > lim ? "dec-FAIL" : "dec-PASS"}">${acc.toFixed(1)}</span>`} ${lim !== null ? `<span class="tol">±${lim}</span>` : ""}</td>` +
         `<td><label><input type="checkbox" data-inc="${state.samples.indexOf(sr)}" ${r && !r.calExcluded ? "checked" : ""} ${!r || y === null ? "disabled" : ""}> eğriye dahil</label></td></tr>`;
     });

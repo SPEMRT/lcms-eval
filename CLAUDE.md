@@ -38,7 +38,15 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
     Bu metodun dosyaları için: `python tools/parity_check.py methods/drug_nps_metot_TASLAK.csv sample_data/drug_nps/*.txt`.
     Notlar: MDMA, Methedrone-d3, 4F-MDMB-BINACA metaboliti kaynakta Not Identified; Tramadol, MDMB-INACA,
     Benzoilecgonine-d3, THC-COOH D3 için qualifier izi yok; kannabinoidlerin kons. ~0.05 (adı 0.5 ppb) — kullanıcıya
-    soruldu; fentanil/norfentanil iç standardı LabSolutions'ta 5F-MDMB-PICA-D5. Tarayıcıda
+    teyit edildi: 17 madde ×0.1 (`conc_factor`); fentanil/norfentanil iç standardı LabSolutions'ta 5F-MDMB-PICA-D5.
+  - **`conc_factor` sütunu** (metot CSV): maddenin kalibratör/spike konsantrasyonu = girilen × katsayı (boş = 1).
+    Python `AnalyteDef.factor`, JS `concFactor(a)`; kalibrasyon x'i, doğruluk ve geri kazanım bunu kullanır.
+  - Drug+NPS verisi: `sample_data/drug_nps/kalibrasyon/` (56: 33 Standard L2–L10 = 0.5…50 ppb, 18 adet "5 ppb kalb"
+    Unknown günlük kontrol, idrar/kan 10 ppb spike) ve `sample_data/drug_nps/atiksu/` (AS blank ×2, AS 2/5/10 ppb-x-y
+    28.10 serisi, AS 2/5 ppb_x-y günlük). Değerlendirme raporu: https://claude.ai/artifact/EoFVKB3bvTES4B7yyJAijH
+    Bulgular: 27.10'daki 10/30 ppb düşük → 02.11 tekrarları kullanıldı; 1/x en iyisi; JWH-210 doğrusal değil;
+    4F-MDMB-BINACA metaboliti hiç yok; NNDMA ve ADB-4en-PINACA'da atık suda iyon oranı farklı (sabit referans önerildi,
+    kullanıcı onayı bekleniyor); 10 ppb kalb_001'de 5F-MDMB-PICA-D5 düşük. Tarayıcıda
   metotlar `localStorage`'da liste olarak tutulur; ayarlar `lcmseval.settings` (`_v: 3`).
 
 ## Doğrulanmış gerçekler (değiştirirken bozma)

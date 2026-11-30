@@ -560,7 +560,7 @@ def apply_calibration(samples: list[SampleResult], s: Settings) -> dict[str, cal
         for sr in cals:
             r = sr.get(a.name)
             y = r.cal_response if (r is not None and _found(r)) else None
-            pts.append((sr, r, sr.cal_conc, y, r is not None and not r.cal_excluded and y is not None))
+            pts.append((sr, r, sr.cal_conc * a.factor, y, r is not None and not r.cal_excluded and y is not None))
         used = [(x, y) for _, _, x, y, u in pts if u]
         curve = cal_mod.fit([p[0] for p in used], [p[1] for p in used], s.cal_model, s.cal_weighting)
         if curve is not None:
@@ -584,9 +584,10 @@ def apply_calibration(samples: list[SampleResult], s: Settings) -> dict[str, cal
             c = curve.concentration(y)
             if sr.sample_type == "cal" and sr.cal_conc:
                 r.conc = c
+                nom = sr.cal_conc * a.factor
                 if not r.cal_excluded and c is not None:
-                    r.cal_accuracy = 100.0 * c / sr.cal_conc
-                    lim = cal_mod.accuracy_limit(sr.cal_conc, curve.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct)
+                    r.cal_accuracy = 100.0 * c / nom
+                    lim = cal_mod.accuracy_limit(nom, curve.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct)
                     if abs(r.cal_accuracy - 100.0) > lim:
                         r.flags.append(Flag(WARN, "CAL_ACCURACY",
                                             f"Kalibratör geri hesaplama %{r.cal_accuracy:.0f} (sınır ±%{lim:g})."))
@@ -628,7 +629,7 @@ def apply_recovery(samples: list[SampleResult], s: Settings) -> None:
             if not sr.spike_conc:
                 r.flags.append(Flag(INFO, "RECOVERY_NO_SPIKE", "Geri kazanım için eklenen konsantrasyonu girin."))
                 continue
-            r.recovery = 100.0 * (r.conc - blank_mean) / sr.spike_conc
+            r.recovery = 100.0 * (r.conc - blank_mean) / (sr.spike_conc * a.factor)
             bl_txt = f", blank ortalaması {blank_mean:.4g} çıkarıldı" if blank_mean else ""
             if not (s.recovery_min_pct <= r.recovery <= s.recovery_max_pct):
                 r.flags.append(Flag(WARN, "RECOVERY_OUT", f"Geri kazanım %{r.recovery:.0f} (kabul %{s.recovery_min_pct:g}–"

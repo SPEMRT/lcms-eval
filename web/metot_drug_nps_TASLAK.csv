@@ -1,46 +1,46 @@
-﻿id,analyte,type,quant_q1,quant_q3,qual_q1,qual_q3,expected_rt_min,rt_tolerance_min,internal_standard,expected_ion_ratio_pct,ion_ratio_tolerance_pct,notes,ion_ratio_reference_mode,ion_ratio_basis,ion_ratio_tolerance_mode,exclude_cal_levels,search_window_min,boundary_pct,smoothing_points,baseline_mode,ls_curve,ls_curve_a2,ls_curve_a1,ls_curve_a0
-1,Morfin,Target,286,165.1,286.1,153.2,2.649,,Morphine-d3,,30,,,,,,,,,,Linear,0,0.04666548,-0.01238596
-2,Amfetamin,Target,136.2,91,136.2,118.9,3.145,,Amfetamin D6,,30,,,,,,,,,,Linear,0,0.04868731,-0.006960802
-3,Metamfetamin,Target,150.2,90.9,150.2,119.1,3.463,,Metamfetamin D5,,30,,,,,,,,,,Linear,0,0.2330938,-0.02715063
-4,MDMA,Target,194.2,134.8,194.2,104.4,3.684,,MDMA-d5,,30,Kaynak dosyada 'Not Identified'; RT = Std. Ret. Time.,,,,,,,,,Linear,0,0.008081024,-0.004127811
-5,Cocain,Target,304.1,82,304.1,76.9,4.712,,Cocaine-d3,,30,,,,,,,,,,Linear,0,0.003140347,-0.0001155788
-6,Benzoilecgonine,Target,290.1,168,290.1,76.9,4.364,,Benzoilecgonine-d3,,30,,,,,,,,,,Linear,0,0.03429057,-0.01098001
-7,Cocaethylene,Target,318,196,318,82,5.153,,Cocaine-d3,,30,,,,,,,,,,Linear,0,0.03008067,-0.005889462
-8,AEME,Target,182.2,117.9,182.2,121.9,2.762,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.03268702,-0.003351256
-9,THC-COOH,Target,345.1,299.3,345.2,193.1,8.606,,THC-COOH D3,,30,,,,,,,,,,Linear,0,0.03919687,-0.01290552
-10,Ketamine,Target,238,124.9,238,219.9,4.487,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.1165859,-0.01072996
-11,Norketamine,Target,223.9,124.9,223.9,206.9,4.203,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.08741401,0.001580962
-12,Norfentanyl,Target,233,55.1,233,150.2,4.201,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.1401764,0.002172854
-13,Fentanyl,Target,337.1,105.1,336.9,187.9,5.626,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.9908169,-0.1271803
-14,Morphine-d3,ISTD,289.1,165,289,127.8,2.629,,,,,,,,,,,,,,,,,
-15,Amfetamin D6,ISTD,142.4,93,142.4,125,3.12,,,,,,,,,,,,,,,,,
-16,Metamfetamin D5,ISTD,155.1,121,154,91.9,3.448,,,,,,,,,,,,,,,,,
-17,MDMA-d5,ISTD,199.1,164.9,199.1,107,3.672,,,,,,,,,,,,,,,,,
-18,Benzoilecgonine-d3,ISTD,293,171.1,,,4.354,,,,,,,,,,,,,,,,,
-19,Cocaine-d3,ISTD,307,185.1,307,85,4.707,,,,,,,,,,,,,,,,,
-20,THC-COOH D3,ISTD,348.2,302.1,,,8.599,,,,,,,,,,,,,,,,,
-21,MDMB-4en-PINACA,Target,358.2,212.9,358.2,298,8.785,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.311188,-0.02415412
-22,MDMB-BUTINACA,Target,346.3,200.9,346.3,286,8.722,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.130966,-0.02029683
-23,MDMB-INACA,Target,290.1,161.9,,,6.572,,5F-MDMB-PICA-D5,,,,,,,,,,,,Linear,0,0.08939104,-0.0008744965
-24,ADB-4en-PINACA,Target,343.3,212.9,343.3,298,7.831,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.4113662,-0.01167037
-25,ADB-5`Br-BUTINACA,Target,411.1,280.8,411.1,224.9,8.344,,4-Methylmethcathinone-d3,,30,,,,,,,,,,Linear,0,0.02570854,-0.0003317967
-26,ADB-BUTINACA,Target,331.2,200.9,331.2,286,7.727,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.56389,-0.01159981
-27,5F-ADB (5F-MDMB-PINACA),Target,378.2,232.9,378.2,318,8.662,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.632889,-0.02855315
-28,4F-MDMB-BINACA,Target,364.3,218.9,364.3,144.9,8.367,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.236125,-0.01356243
-29,JWH-210,Target,370.2,182.9,370.2,154.9,10.131,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.049022,0.04981052
-30,N-N-dimethylamphetamine,Target,164.2,91.1,164.2,119,3.717,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.5667769,-0.004262778
-31,Ephedrine-d3,ISTD,169.1,115.1,169.1,91.1,2.9,,,,,,,,,,,,,,,,,
-32,5F-MDMB-PICA-D5,ISTD,382,236.3,382,148.3,8.36,,,,,,,,,,,,,,,,,
-33,Methedrone-d3,ISTD,197.2,164,197.2,149,3.778,,,,,Kaynak dosyada 'Not Identified'; RT = Std. Ret. Time.,,,,,,,,,,,,
-34,4-Methylmethcathinone-d3,ISTD,181.2,147.9,181.2,119,3.856,,,,,,,,,,,,,,,,,
-35,5F-AMB,Target,364.1,303.9,364.1,232.9,8.392,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.819706,-0.02646649
-36,CH-PIATA N-(4-hydrox)met,Target,343.05,197.9,343.05,215.8,7.582,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.4456318,-0.001164931
-37,ADB INACA,Target,275,144.8,275,89.9,5.214,,4-Methylmethcathinone-d3,,30,,,,,,,,,,Linear,0,0.01272767,-0.0002415524
-38,4F-MDMB BINACA N-(4-hydroxybutyl) metabolite,Target,362.3,216.9,362.3,301.9,6.766,,4-Methylmethcathinone-d3,,30,Kaynak dosyada 'Not Identified'; RT = Std. Ret. Time.,,,,,,,,,,,,
-39,5F-MDMB-PINACA metabolite 7,Target,364.3,232.9,364.3,145,7.955,,4-Methylmethcathinone-d3,,30,,,,,,,,,,Linear,0,0.0303403,-0.000302569
-40,ADB-5`Br-PINACA,Target,425.1,294.8,425.1,379.9,8.618,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.1448161,-0.001716625
-41,CH-PIATA,Target,327.2,199.9,327.2,143.8,8.92,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.040187,-0.01927042
-42,Thebaine,Target,312,57.9,312,250.9,4.951,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.1232287,-0.01287255
-43,Codeine,Target,300,214.9,300,164.9,3.503,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.01622727,0.005413795
-44,Tramadol,Target,264.2,58,,,4.362,,Ephedrine-d3,,,,,,,,,,,,Linear,0,0.1953969,-0.003700447
-45,Xylazine,Target,221.2,89.9,221.2,163.9,4.484,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.05406248,-0.005363783
+﻿id,analyte,type,quant_q1,quant_q3,qual_q1,qual_q3,expected_rt_min,rt_tolerance_min,internal_standard,expected_ion_ratio_pct,ion_ratio_tolerance_pct,notes,ion_ratio_reference_mode,ion_ratio_basis,ion_ratio_tolerance_mode,exclude_cal_levels,search_window_min,boundary_pct,smoothing_points,baseline_mode,ls_curve,ls_curve_a2,ls_curve_a1,ls_curve_a0,conc_factor
+1,Morfin,Target,286,165.1,286.1,153.2,2.649,,Morphine-d3,,30,,,,,,,,,,Linear,0,0.04666548,-0.01238596,
+2,Amfetamin,Target,136.2,91,136.2,118.9,3.145,,Amfetamin D6,,30,,,,,,,,,,Linear,0,0.04868731,-0.006960802,
+3,Metamfetamin,Target,150.2,90.9,150.2,119.1,3.463,,Metamfetamin D5,,30,,,,,,,,,,Linear,0,0.2330938,-0.02715063,
+4,MDMA,Target,194.2,134.8,194.2,104.4,3.684,,MDMA-d5,,30,Kaynak dosyada 'Not Identified'; RT = Std. Ret. Time.,,,,,,,,,Linear,0,0.008081024,-0.004127811,
+5,Cocain,Target,304.1,82,304.1,76.9,4.712,,Cocaine-d3,,30,,,,,,,,,,Linear,0,0.003140347,-0.0001155788,
+6,Benzoilecgonine,Target,290.1,168,290.1,76.9,4.364,,Benzoilecgonine-d3,,30,,,,,,,,,,Linear,0,0.03429057,-0.01098001,
+7,Cocaethylene,Target,318,196,318,82,5.153,,Cocaine-d3,,30,,,,,,,,,,Linear,0,0.03008067,-0.005889462,
+8,AEME,Target,182.2,117.9,182.2,121.9,2.762,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.03268702,-0.003351256,
+9,THC-COOH,Target,345.1,299.3,345.2,193.1,8.606,,THC-COOH D3,,30,,,,,,,,,,Linear,0,0.03919687,-0.01290552,
+10,Ketamine,Target,238,124.9,238,219.9,4.487,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.1165859,-0.01072996,
+11,Norketamine,Target,223.9,124.9,223.9,206.9,4.203,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.08741401,0.001580962,
+12,Norfentanyl,Target,233,55.1,233,150.2,4.201,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.1401764,0.002172854,
+13,Fentanyl,Target,337.1,105.1,336.9,187.9,5.626,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.9908169,-0.1271803,
+14,Morphine-d3,ISTD,289.1,165,289,127.8,2.629,,,,,,,,,,,,,,,,,,
+15,Amfetamin D6,ISTD,142.4,93,142.4,125,3.12,,,,,,,,,,,,,,,,,,
+16,Metamfetamin D5,ISTD,155.1,121,154,91.9,3.448,,,,,,,,,,,,,,,,,,
+17,MDMA-d5,ISTD,199.1,164.9,199.1,107,3.672,,,,,,,,,,,,,,,,,,
+18,Benzoilecgonine-d3,ISTD,293,171.1,,,4.354,,,,,,,,,,,,,,,,,,
+19,Cocaine-d3,ISTD,307,185.1,307,85,4.707,,,,,,,,,,,,,,,,,,
+20,THC-COOH D3,ISTD,348.2,302.1,,,8.599,,,,,,,,,,,,,,,,,,
+21,MDMB-4en-PINACA,Target,358.2,212.9,358.2,298,8.785,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.311188,-0.02415412,0.1
+22,MDMB-BUTINACA,Target,346.3,200.9,346.3,286,8.722,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.130966,-0.02029683,0.1
+23,MDMB-INACA,Target,290.1,161.9,,,6.572,,5F-MDMB-PICA-D5,,,,,,,,,,,,Linear,0,0.08939104,-0.0008744965,0.1
+24,ADB-4en-PINACA,Target,343.3,212.9,343.3,298,7.831,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.4113662,-0.01167037,0.1
+25,ADB-5`Br-BUTINACA,Target,411.1,280.8,411.1,224.9,8.344,,4-Methylmethcathinone-d3,,30,,,,,,,,,,Linear,0,0.02570854,-0.0003317967,0.1
+26,ADB-BUTINACA,Target,331.2,200.9,331.2,286,7.727,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.56389,-0.01159981,0.1
+27,5F-ADB (5F-MDMB-PINACA),Target,378.2,232.9,378.2,318,8.662,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.632889,-0.02855315,0.1
+28,4F-MDMB-BINACA,Target,364.3,218.9,364.3,144.9,8.367,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.236125,-0.01356243,0.1
+29,JWH-210,Target,370.2,182.9,370.2,154.9,10.131,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.049022,0.04981052,0.1
+30,N-N-dimethylamphetamine,Target,164.2,91.1,164.2,119,3.717,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.5667769,-0.004262778,0.1
+31,Ephedrine-d3,ISTD,169.1,115.1,169.1,91.1,2.9,,,,,,,,,,,,,,,,,,
+32,5F-MDMB-PICA-D5,ISTD,382,236.3,382,148.3,8.36,,,,,,,,,,,,,,,,,,
+33,Methedrone-d3,ISTD,197.2,164,197.2,149,3.778,,,,,Kaynak dosyada 'Not Identified'; RT = Std. Ret. Time.,,,,,,,,,,,,,
+34,4-Methylmethcathinone-d3,ISTD,181.2,147.9,181.2,119,3.856,,,,,,,,,,,,,,,,,,
+35,5F-AMB,Target,364.1,303.9,364.1,232.9,8.392,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.819706,-0.02646649,0.1
+36,CH-PIATA N-(4-hydrox)met,Target,343.05,197.9,343.05,215.8,7.582,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.4456318,-0.001164931,0.1
+37,ADB INACA,Target,275,144.8,275,89.9,5.214,,4-Methylmethcathinone-d3,,30,,,,,,,,,,Linear,0,0.01272767,-0.0002415524,0.1
+38,4F-MDMB BINACA N-(4-hydroxybutyl) metabolite,Target,362.3,216.9,362.3,301.9,6.766,,4-Methylmethcathinone-d3,,30,Kaynak dosyada 'Not Identified'; RT = Std. Ret. Time. Katsayı 0.1 varsayıldı (kalibratörlerde hiç bulunamadı).,,,,,,,,,,,,,0.1
+39,5F-MDMB-PINACA metabolite 7,Target,364.3,232.9,364.3,145,7.955,,4-Methylmethcathinone-d3,,30,,,,,,,,,,Linear,0,0.0303403,-0.000302569,0.1
+40,ADB-5`Br-PINACA,Target,425.1,294.8,425.1,379.9,8.618,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,0.1448161,-0.001716625,0.1
+41,CH-PIATA,Target,327.2,199.9,327.2,143.8,8.92,,5F-MDMB-PICA-D5,,30,,,,,,,,,,Linear,0,1.040187,-0.01927042,0.1
+42,Thebaine,Target,312,57.9,312,250.9,4.951,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.1232287,-0.01287255,
+43,Codeine,Target,300,214.9,300,164.9,3.503,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.01622727,0.005413795,
+44,Tramadol,Target,264.2,58,,,4.362,,Ephedrine-d3,,,,,,,,,,,,Linear,0,0.1953969,-0.003700447,
+45,Xylazine,Target,221.2,89.9,221.2,163.9,4.484,,Ephedrine-d3,,30,,,,,,,,,,Linear,0,0.05406248,-0.005363783,

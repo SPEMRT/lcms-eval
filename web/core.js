@@ -315,7 +315,7 @@
     "expected_rt_min", "rt_tolerance_min", "internal_standard", "expected_ion_ratio_pct",
     "ion_ratio_tolerance_pct", "notes", "ion_ratio_reference_mode", "ion_ratio_basis", "ion_ratio_tolerance_mode",
     "exclude_cal_levels", "search_window_min", "boundary_pct", "smoothing_points", "baseline_mode",
-    "ls_curve", "ls_curve_a2", "ls_curve_a1", "ls_curve_a0"];
+    "ls_curve", "ls_curve_a2", "ls_curve_a1", "ls_curve_a0", "conc_factor"];
 
   function parseCsv(text, delim) {
     const rows = []; let row = [], f = "", q = false;
@@ -361,6 +361,7 @@
         smoothingPoints: opt(r.smoothing_points) === null ? null : opt(r.smoothing_points) | 0,
         baselineMode: (r.baseline_mode || "").trim().toLowerCase(),
         lsCurve: (r.ls_curve || "").trim(), lsCurveA2: opt(r.ls_curve_a2), lsCurveA1: opt(r.ls_curve_a1), lsCurveA0: opt(r.ls_curve_a0),
+        concFactor: opt(r.conc_factor),
       });
     });
     const istds = new Set(m.analytes.filter(isIstd).map((a) => a.name));
@@ -380,10 +381,11 @@
       f(a.expectedRt), f(a.rtTol), a.istd, f(a.expectedRatio), f(a.ratioTol), a.notes, a.ratioRefMode || "", a.ratioBasis || "",
       a.ratioTolMode || "", (a.excludeCalLevels || []).join("|"), f(a.searchWindowMin), f(a.boundaryPct),
       a.smoothingPoints === null || a.smoothingPoints === undefined ? "" : String(a.smoothingPoints), a.baselineMode || "",
-      a.lsCurve || "", f(a.lsCurveA2), f(a.lsCurveA1), f(a.lsCurveA0)].map((v) => esc(String(v))).join(","));
+      a.lsCurve || "", f(a.lsCurveA2), f(a.lsCurveA1), f(a.lsCurveA0), f(a.concFactor)].map((v) => esc(String(v))).join(","));
     return "﻿" + lines.join("\r\n") + "\r\n";
   }
   const isIstd = (a) => a.type.trim().toUpperCase() === "ISTD";
+  const concFactor = (a) => (a && a.concFactor ? a.concFactor : 1);   // kalibratör/spike kons. = girilen × katsayı
   const quantLabel = (a) => `${a.quantQ1.toFixed(1)}>${a.quantQ3.toFixed(1)}`;
   const qualLabel = (a) => (a.qualQ1 === null ? "" : `${a.qualQ1.toFixed(1)}>${a.qualQ3.toFixed(1)}`);
 
@@ -715,7 +717,7 @@
         r.flags = r.flags.filter((f) => !REC_CODES.includes(f.code)); r.recovery = null;
         if (sr.sampleType !== "qc" || isIstd(a) || r.conc === null || !foundPeak(r)) continue;
         if (!sr.spikeConc) { r.flags.push({ level: INFO, code: "RECOVERY_NO_SPIKE", message: "Geri kazanım için eklenen konsantrasyonu girin." }); continue; }
-        r.recovery = 100 * (r.conc - blankMean) / sr.spikeConc;
+        r.recovery = 100 * (r.conc - blankMean) / (sr.spikeConc * concFactor(a));
         const blTxt = blankMean ? `, blank ortalaması ${+blankMean.toPrecision(4)} çıkarıldı` : "";
         if (!(s.recovery_min_pct <= r.recovery && r.recovery <= s.recovery_max_pct))
           r.flags.push({ level: WARN, code: "RECOVERY_OUT", message: `Geri kazanım %${Math.round(r.recovery)} (kabul %${s.recovery_min_pct}–%${s.recovery_max_pct}${blTxt}).` });
@@ -792,7 +794,7 @@
       const rs = samples.map((sr) => [sr, get(sr, a.name)]);
       for (const [, r] of rs) { if (!r) continue; r.flags = r.flags.filter((f) => !CAL_CODES.includes(f.code)); r.conc = null; r.curve = null; r.calAccuracy = null; }
       if (isIstd(a) || !cals.length) continue;
-      const pts = cals.map((sr) => { const r = get(sr, a.name); const y = r && foundPeak(r) ? calResponse(r) : null; return [sr, r, sr.calConc, y, !!r && !r.calExcluded && y !== null]; });
+      const pts = cals.map((sr) => { const r = get(sr, a.name); const y = r && foundPeak(r) ? calResponse(r) : null; return [sr, r, sr.calConc * concFactor(a), y, !!r && !r.calExcluded && y !== null]; });
       const used = pts.filter((p) => p[4]);
       const curve = CAL.fit(used.map((p) => p[2]), used.map((p) => p[3]), s.cal_model, s.cal_weighting);
       if (curve) {
@@ -808,9 +810,10 @@
         const c = CAL.inverse(curve, y);
         if (sr.sampleType === "cal" && sr.calConc) {
           r.conc = c;
+          const nom = sr.calConc * concFactor(a);
           if (!r.calExcluded && c !== null) {
-            r.calAccuracy = 100 * c / sr.calConc;
-            const lim = CAL.accuracyLimit(sr.calConc, curve.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct);
+            r.calAccuracy = 100 * c / nom;
+            const lim = CAL.accuracyLimit(nom, curve.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct);
             if (Math.abs(r.calAccuracy - 100) > lim) r.flags.push({ level: WARN, code: "CAL_ACCURACY", message: `Kalibratör geri hesaplama %${Math.round(r.calAccuracy)} (sınır ±%${lim}).` });
           }
           continue;
@@ -876,7 +879,7 @@
     status, evaluateSample, evaluateAnalyte, updateFlags, setQuantBounds, reintegrateAuto,
     linkIstd, batchIstdCheck, median, interp, IR, SAMPLE_TYPES, guessSampleType, guessLevel, ratioConfig,
     applyIonRatio, refreshBatch, ionDecision, matrixSummary, CAL, calResponse, applyCalibration,
-    methodFromLabSolutions, fillQualifiers,
+    methodFromLabSolutions, fillQualifiers, concFactor,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LCMSCore = api;

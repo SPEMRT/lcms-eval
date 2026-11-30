@@ -34,7 +34,7 @@ COLUMNS = ["id", "analyte", "type", "quant_q1", "quant_q3", "qual_q1", "qual_q3"
            "expected_ion_ratio_pct", "ion_ratio_tolerance_pct", "notes",
            "ion_ratio_reference_mode", "ion_ratio_basis", "ion_ratio_tolerance_mode", "exclude_cal_levels",
            "search_window_min", "boundary_pct", "smoothing_points", "baseline_mode",
-           "ls_curve", "ls_curve_a2", "ls_curve_a1", "ls_curve_a0"]
+           "ls_curve", "ls_curve_a2", "ls_curve_a1", "ls_curve_a0", "conc_factor"]
 
 
 @dataclass
@@ -64,6 +64,11 @@ class AnalyteDef:
     ls_curve_a2: float | None = None
     ls_curve_a1: float | None = None
     ls_curve_a0: float | None = None
+    conc_factor: float | None = None   # bu maddenin kalibratör/spike'taki kons. = girilen kons. × katsayı (boş = 1)
+
+    @property
+    def factor(self) -> float:
+        return self.conc_factor if self.conc_factor else 1.0
 
     @property
     def is_istd(self) -> bool:
@@ -151,7 +156,7 @@ def load_method_text(text: str, name: str = "metot.csv") -> Method:
             baseline_mode=row.get("baseline_mode", "").strip().lower(),
             ls_curve=row.get("ls_curve", "").strip(),
             ls_curve_a2=_opt(row.get("ls_curve_a2")), ls_curve_a1=_opt(row.get("ls_curve_a1")),
-            ls_curve_a0=_opt(row.get("ls_curve_a0"))))
+            ls_curve_a0=_opt(row.get("ls_curve_a0")), conc_factor=_opt(row.get("conc_factor"))))
     istds = {a.name for a in m.analytes if a.is_istd}
     for a in m.analytes:
         if a.istd and not a.is_istd and a.istd not in istds:
@@ -174,4 +179,4 @@ def save_method(method: Method, path: str | Path) -> None:
                         a.ratio_ref_mode, a.ratio_basis, a.ratio_tol_mode, "|".join(a.exclude_cal_levels),
                         f(a.search_window_min), f(a.boundary_pct),
                         "" if a.smoothing_points is None else str(a.smoothing_points), a.baseline_mode,
-                        a.ls_curve, f(a.ls_curve_a2), f(a.ls_curve_a1), f(a.ls_curve_a0)])
+                        a.ls_curve, f(a.ls_curve_a2), f(a.ls_curve_a1), f(a.ls_curve_a0), f(a.conc_factor)])

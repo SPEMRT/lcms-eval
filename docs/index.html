@@ -319,7 +319,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <p><b>1.</b> LabSolutions'ta <i>File Conversion → Convert LabSolutions Data File to ASCII File → Output Items</i> altında
         <b>MS Chromatogram (MC)</b> işaretli olarak TXT oluşturun. <b>MS Quantitative Results</b> de işaretlenirse LabSolutions sınırları mor kesikli çizgiyle gösterilir ve alan farkı kontrol edilir.</p>
       <p><b>2.</b> Üstten metodu seçin (ya da <i>Metot TXT'den oluştur</i> ile LabSolutions'ın "MS Quantitative Results" içeren TXT'sinden oluşturun). Sonra <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyip Kalibrasyon sekmesinde konsantrasyonlarını kontrol edin (dosya adından okunur). Kalibrasyon sekmesindeki <i>Öneriler</i> kutusu, LabSolutions sonuçlarına göre konsantrasyonu farklı olan maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir; uygulanan katsayı metoda kaydedilir. Bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
-      <p><b>3.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin.</p>
+      <p><b>3.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin. Kalibrasyon sekmesinde her kalibratör noktasının yanındaki <i>Piki göster</i> o pike götürür; düzelttikten sonra <i>Eğriyi göster</i> ile eğriye dönersiniz, eğri hemen yeniden hesaplanır.</p>
       <p><b>4.</b> <kbd>↑</kbd> <kbd>↓</kbd> analitler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer. Yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = onaylandı, gri = pik yok.</p>
       <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
       <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi soldaki panelden değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
@@ -974,9 +974,10 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       const acc = r ? r.calAccuracy : null, lim = c && nom !== null ? C.CAL.accuracyLimit(nom, c.xmin, state.settings.cal_accuracy_pct, state.settings.cal_accuracy_lloq_pct) : null;
       return `<tr><td>${esc(sr.file.sampleName)}</td><td class="n">${fmtConc(nom)}</td><td class="n">${y === null ? "—" : (+y.toPrecision(5))}</td>` +
         `<td class="n">${r && r.conc !== null ? fmtConc(r.conc) : "—"}</td><td class="n">${acc === null ? "—" : `<span class="dec ${lim !== null && Math.abs(acc - 100) > lim ? "dec-FAIL" : "dec-PASS"}">${acc.toFixed(1)}</span>`} ${lim !== null ? `<span class="tol">±${lim}</span>` : ""}</td>` +
-        `<td><label><input type="checkbox" data-inc="${state.samples.indexOf(sr)}" ${r && !r.calExcluded ? "checked" : ""} ${!r || y === null ? "disabled" : ""}> eğriye dahil</label></td></tr>`;
+        `<td><label><input type="checkbox" data-inc="${state.samples.indexOf(sr)}" ${r && !r.calExcluded ? "checked" : ""} ${!r || y === null ? "disabled" : ""}> eğriye dahil</label></td>` +
+        `<td><button class="link" data-peak="${state.samples.indexOf(sr)}" title="Bu kalibratörde ${esc(name)} pikini İnceleme ekranında aç">Piki göster</button></td></tr>`;
     });
-    $("calPoints").innerHTML = rows.length ? "<thead><tr><th>Kalibratör</th><th class='n'>Kons.</th><th class='n'>Yanıt</th><th class='n'>Geri hesap</th><th class='n'>Doğruluk %</th><th></th></tr></thead><tbody>" + rows.join("") + "</tbody>" : "";
+    $("calPoints").innerHTML = rows.length ? "<thead><tr><th>Kalibratör</th><th class='n'>Kons.</th><th class='n'>Yanıt</th><th class='n'>Geri hesap</th><th class='n'>Doğruluk %</th><th></th><th></th></tr></thead><tbody>" + rows.join("") + "</tbody>" : "";
   }
   // Öneriler: LabSolutions sonuçlarından madde başına katsayı, geniş aralıkta 1/x
   function renderSuggest(cals) {
@@ -1060,6 +1061,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   }
   $("view-calib").addEventListener("click", (e) => {
     const an = e.target.closest("[data-an]"); if (an) { state.calAnalyte = an.dataset.an; renderCalib(); return; }
+    const pk = e.target.closest("[data-peak]");
+    if (pk) {   // kalibratör noktasının pikini İnceleme ekranında aç; oradaki "Eğriyi göster" geri getirir
+      state.si = +pk.dataset.peak; state.onlyReview = false; $("onlyReview").checked = false;
+      const r = curSample().results.find((x) => x.analyte.name === state.calAnalyte); if (!r) return;
+      showTab("review"); renderSamples(); state.cur = r; renderTable(); selectResult(r, true);
+      $("chart").scrollIntoView({ block: "center" }); return;
+    }
     const un = e.target.closest("[data-uncal]"); if (un) { const sr = state.samples[+un.dataset.uncal]; sr.sampleType = "sample"; sr.calConc = null; batchChanged(); return; }
     const rm = e.target.closest("[data-remove]"); if (rm) { state.samples.splice(+rm.dataset.remove, 1); state.si = Math.min(state.si, state.samples.length - 1); state.cur = null; batchChanged(); return; }
   });

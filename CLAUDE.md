@@ -1,0 +1,83 @@
+# LCMS Eval — proje bağlamı ve devir notu
+
+Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıldı. Önce bunu oku.
+
+## Kullanıcı ve iletişim
+- Adli toksikoloji laboratuvarı. Cihaz: **Shimadzu LCMS-8045**, yazılım: **LabSolutions**. Matriks: atık su (SPE, ör. MCX),
+  kalibrasyon MeOH içinde. Analitler: opioidler, nitazenler, benzodiazepinler (39 madde, 7 döteryumlu iç standart).
+- **Türkçe** yaz. Kullanıcı yazılımcı değil: adım adım, sade, kısa anlat; kod ayrıntısına girme.
+- Kullanıcı "şimdilik bir şey yapma / önce anlamak istiyorum" derse **kod değiştirme**, yalnız açıkla.
+- Analist yalnız **ana iyonu (quantifier)** elle integre eder; ikincil iyon (qualifier) yalnız doğrulama içindir.
+- Program LabSolutions'ın yerine geçmez; uyarılar analist incelemesini yönlendirir, sonucu otomatik reddetmez.
+
+## Nerede ne var
+- Depo: `SPEMRT/lcms-eval` (dal: `main`). **Tarayıcı sürümü (asıl kullanılan):** https://spemrt.github.io/lcms-eval/
+  (GitHub Pages, `main` dalının `/docs` klasöründen). Push sonrası 1–2 dk'da yayınlanır; kullanıcıya **Ctrl+F5** dedirt.
+- claude.ai'de özel bir kopya da var: https://claude.ai/artifact/8xgiPw8ZcBXZChoVxjcX2e (Artifact aracıyla `url`
+  verilerek güncellenir; `web/app.html` + `core.js` + `metot_taslak.csv`).
+- **Laboratuvar verisi depoya konmaz** (`.gitignore`: `sample_data/`, `tests/fixture_*.txt`, `web/ornek_*.txt`, `*.xlsx`).
+  Yeni oturumda kullanıcıdan TXT'leri tekrar yüklemesini iste; `sample_data/` içine koy. 6 mL referans dosyası
+  `tests/fixture_6mL_quant_reference.txt` olmalı (veriye bağlı testler bu dosyalar yoksa atlanır).
+
+## Mimari
+- `lcms_eval/` — **Python çekirdeği** (testler ve masaüstü sürümü bunu kullanır):
+  `parser.py` (LabSolutions ASCII TXT), `integration.py` (pik bulma/entegrasyon), `ion_ratio.py`, `calibration.py`,
+  `method.py` (metot CSV), `method_builder.py` (TXT'den metot), `evaluate.py` (numune × madde değerlendirme, seri
+  düzeyi: `refresh_batch`), `export.py` (Excel), `gui.py` (PySide6 masaüstü; tarayıcı sürümünün gerisinde).
+- `web/core.js` — **aynı çekirdeğin JavaScript karşılığı** (tarayıcı). `web/app.html` — arayüz (tek sayfa; canvas grafik,
+  SheetJS ile Excel). `python build_web.py` → `docs/index.html`, `docs/core.js`, `docs/metot_taslak.csv`.
+- **Kural: Python ve JS çekirdeği birebir aynı sonucu vermeli.** Çekirdekte her değişiklik iki tarafa da yapılır ve
+  `python tools/parity_check.py` ile doğrulanır ("SONUÇ: AYNI" olmalı). Testler: `python -m pytest -q tests`.
+- Metot dosyası: `methods/opioid_benzo_method_TASLAK.csv` (= `web/metot_taslak.csv`, sitedeki varsayılan). Tarayıcıda
+  metotlar `localStorage`'da liste olarak tutulur; ayarlar `lcmseval.settings` (`_v: 3`).
+
+## Doğrulanmış gerçekler (değiştirirken bozma)
+- MC TXT: blok başına `m/z  N-NMS(D+)m/z Q1>Q3`; TIC(event) = Σ MRM(event) (±1). MIC'ler sıfır. Event 38/39'da yuvarlama
+  kaynaklı tekrarlayan RT var (ortalama alma, sırala).
+- **Alan** = başlangıç–bitiş arası doğrusal baz üzerinde trapez, **intensity × saniye**. LabSolutions TIC pik tablosuyla
+  aynı sınırlarda < %0.2 fark (`LS_COMPAT`: uç değer tek nokta, kırpma yok).
+- **Kalibrasyon yanıtı** = alan / iç standart alanı. 6 mL tablosundaki LabSolutions konsantrasyonları LS katsayılarıyla
+  ±0.0015 içinde yeniden üretiliyor (`test_labsolutions_concentrations_reproduced`).
+- `method_from_labsolutions(6 mL) + fill_qualifiers(MC dosyası)` taslak metodu birebir üretiyor.
+
+## Şu anki davranış (kullanıcıyla kararlaştırıldı)
+- **Tek pencere:** sınırlar yalnız quantifier'da bulunur; qualifier aynı pencerede ölçülür (ayrı pik araması yok).
+  Grafikte yalnız ana iyon integrasyonu çizilir; turuncu qualifier yalnız eğri (doğrulama).
+- **Sınır kuralı:** Savitzky–Golay(5) yumuşatma; apeks = ±0.20 dk arama penceresindeki en yüksek gerçek yerel maksimum;
+  sınır = pikin iki yanında ayrı ölçülen **gerçek zemin** (apeks ± 2×FWHM dışındaki medyan, o taraftaki alt çeyrekle
+  sınırlı) + **%5** × (apeks − zemin); ya da vadi; ya da pencere kenarı. Baz: vadiden vadiye doğrusal, uçlar 3 nokta
+  ortalaması, baz altı 0'a kırpılır. Analist "pencere geniş" dediği için %3 → %5 ve zemine göre eşik yapıldı.
+- **İyon oranı** (`iyon_orani_spesifikasyonu`): qual/quant alan × 100; referans = serideki kalibratör ortalaması
+  (veya spike'lı matriks ortalaması `spike_mean`, veya sabit); göreli tolerans ±%30 (kademeli 2002/657/EC seçilebilir);
+  PASS/FAIL/NA. Tek kalibratörde "karar anlamlı değil" notu.
+- **Kalibrasyon:** doğrusal (ikinci derece seçilebilir), ağırlıksız (1/x, 1/x²); doğruluk ±%15 (en düşükte ±%20),
+  R² ≥ 0.99, ≥ 5 nokta. Numune konsantrasyonu × seyreltme.
+- **Geri kazanım:** QC/Spike: (bulunan − blank matriks ortalaması) / eklenen × 100, kabul %70–120.
+- Numune tipi/seviye dosya adından tahmin edilir (kal/kalb/cal/std → kalibratör; spike/qc → QC; blank/boş → blank).
+
+## Açık konular
+- Protonitazene/Isotonitazene aynı quant geçişini (411>100.1) paylaşıyor; qualifier ataması (72.0/72.1) metotla doğrulanmadı.
+- Para-Bromofentanyl iki satır (416>319.25 ve 415.1>295.2) şüpheli. Diazepam iç standardı Bromazolam-d5 (kullanıcı
+  "şimdilik böyle kalsın" dedi). Birden fazla qualifier çekirdekte desteklenir ama metot/arayüz tek qualifier.
+- Masaüstü sürümünde metot listesi, Kalibrasyon sekmesi, geri kazanım paneli yok (yalnız tarayıcıda).
+
+## Sıradaki işler (kaldığımız yer)
+1. **Kullanıcı çok sayıda yeni TXT aldı** (kalibratörler 6 nokta, numuneler; LabSolutions Output Items:
+   ☑ MS Chromatogram(MC) ☑ MS Compound Quantitative Results ☑ Data File Properties; TIC/MIC zararsız).
+   Adım adım ilerle: (a) dosyaları `sample_data/` içine al, yapıyı ve adlandırmayı kontrol et; (b) birinden
+   "Metot TXT'den oluştur" ile metot üret, taslakla karşılaştır; (c) kalibrasyon eğrilerini ve LabSolutions
+   sonuçlarıyla (aynı geçiş, aynı sınır) alan/RT/konsantrasyon karşılaştırmasını raporla.
+2. **Analistin elle integrasyonu ile otomatik sınırları karşılaştır** (MS Quantitative Results'taki Start/End);
+   madde bazında en uygun `boundary_pct`'yi öner, onaylanırsa metot CSV'sine yaz.
+3. **Yöntem geliştirme geri kazanım tablosu** (tasarım onaylandı, henüz yapılmadı): "Geri kazanım" sekmesi; numune
+   başına tip, SPE öncesi eklenen konsantrasyon, grup (SPE yöntemi), tekrar no — dosya adından tahmin + Excel'den
+   kopyala-yapıştır; yalnız uygun pikler (S/N ≥ 10, iyon oranı PASS, RT toleransta, "pik yok" değil) ortalamaya girer;
+   Excel: özet (madde × grup × seviye: n uygun/toplam, ort. %, SD, RSD, durum %70–120 & RSD ≤ %20), detay (dahil/hariç
+   nedeni), pivot. **Önce kullanıcıdan gerçek dosya adı örnekleri iste** (grup/seviye/tekrar adda nasıl geçiyor).
+
+## Çalışma düzeni
+- Değişiklik sonrası: `python -m pytest -q tests` → `python tools/parity_check.py` → `python build_web.py` →
+  (gerekirse Playwright ile tarayıcıda dene) → commit (Türkçe mesaj) → `git push origin main` → Pages yayınını kontrol et
+  (`gh api repos/SPEMRT/lcms-eval/actions/runs`).
+- Tarayıcı testi: `docs/` içeriğini geçici bir klasöre kopyala, `python -m http.server`, Playwright ile aç.
+  cdnjs bu ortamda engelli olabilir: SheetJS'i `npm pack xlsx@0.18.5` ile alıp `page.route` ile sun.

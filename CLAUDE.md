@@ -28,7 +28,17 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   SheetJS ile Excel). `python build_web.py` → `docs/index.html`, `docs/core.js`, `docs/metot_taslak.csv`.
 - **Kural: Python ve JS çekirdeği birebir aynı sonucu vermeli.** Çekirdekte her değişiklik iki tarafa da yapılır ve
   `python tools/parity_check.py` ile doğrulanır ("SONUÇ: AYNI" olmalı). Testler: `python -m pytest -q tests`.
-- Metot dosyası: `methods/opioid_benzo_method_TASLAK.csv` (= `web/metot_taslak.csv`, sitedeki varsayılan). Tarayıcıda
+- Metot dosyaları (ikisi de sitede hazır gelir, `app.html` içindeki `BUILTIN` listesi):
+  - `methods/opioid_benzo_method_TASLAK.csv` (= `web/metot_taslak.csv`): 6 mL **deneme** dosyasından; testler ve
+    `parity_check.py` varsayılan olarak bunu kullanır.
+  - `methods/drug_nps_metot_TASLAK.csv` (= `web/metot_drug_nps_TASLAK.csv`): laboratuvarın **asıl yeni metodu**
+    (LabSolutions `Yesilay_Drug+NPS_20261026_Kinetex biphenyl`, 45 madde: amfetaminler, kokain, THC-COOH, ketamin,
+    sentetik kannabinoidler, birkaç opioid). `0.5 ppb kalb_008.txt` (seviye 2, 27.10.2026) dosyasından
+    `method_from_labsolutions` ile üretildi; JS sürümü birebir aynı CSV'yi veriyor. Veri: `sample_data/drug_nps/`.
+    Bu metodun dosyaları için: `python tools/parity_check.py methods/drug_nps_metot_TASLAK.csv sample_data/drug_nps/*.txt`.
+    Notlar: MDMA, Methedrone-d3, 4F-MDMB-BINACA metaboliti kaynakta Not Identified; Tramadol, MDMB-INACA,
+    Benzoilecgonine-d3, THC-COOH D3 için qualifier izi yok; kannabinoidlerin kons. ~0.05 (adı 0.5 ppb) — kullanıcıya
+    soruldu; fentanil/norfentanil iç standardı LabSolutions'ta 5F-MDMB-PICA-D5. Tarayıcıda
   metotlar `localStorage`'da liste olarak tutulur; ayarlar `lcmseval.settings` (`_v: 3`).
 
 ## Doğrulanmış gerçekler (değiştirirken bozma)

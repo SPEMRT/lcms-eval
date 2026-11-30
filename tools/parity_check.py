@@ -1,6 +1,7 @@
 """Python çekirdeği (lcms_eval) ile tarayıcı çekirdeğinin (web/core.js) aynı sonucu verdiğini kontrol eder.
 
-Kullanım:  python tools/parity_check.py [txt dosyaları...]
+Kullanım:  python tools/parity_check.py [metot.csv] [txt dosyaları...]
+Metot verilmezse methods/opioid_benzo_method_TASLAK.csv kullanılır.
 Dosya verilmezse sample_data/*.txt ve tests/fixture_*.txt kullanılır (depoda yoksa önce yükleyin).
 Birkaç numune tipi senaryosu ve iki iyon oranı referans modu denenir. Node.js gerekir.
 """
@@ -17,11 +18,11 @@ from lcms_eval.evaluate import Settings, evaluate_sample, refresh_batch  # noqa:
 from lcms_eval.method import load_method  # noqa: E402
 from lcms_eval.parser import read_labsolutions_txt  # noqa: E402
 
-METHOD = next((ROOT / "methods").glob("*.csv"))
+DEFAULT_METHOD = ROOT / "methods" / "opioid_benzo_method_TASLAK.csv"
 
 
-def py_dump(files, types, refmode):
-    m = load_method(METHOD)
+def py_dump(method, files, types, refmode):
+    m = load_method(method)
     s = Settings(**({"ratio_reference_mode": refmode} if refmode else {}))
     srs = [evaluate_sample(read_labsolutions_txt(f), m, s) for f in files]
     for i, t in enumerate(types):
@@ -51,7 +52,10 @@ def close(x, y):
 
 
 def main():
-    files = sys.argv[1:] or sorted(str(p) for p in (ROOT / "sample_data").glob("*.txt")) + \
+    args = sys.argv[1:]
+    method = Path(args.pop(0)) if args and args[0].lower().endswith(".csv") else DEFAULT_METHOD
+    print("Metot:", method.name)
+    files = args or sorted(str(p) for p in (ROOT / "sample_data").glob("*.txt")) + \
         sorted(str(p) for p in (ROOT / "tests").glob("fixture_*.txt"))
     if not files:
         print("TXT dosyası yok: sample_data/ klasörüne LabSolutions TXT'leri koyun.")
@@ -62,8 +66,8 @@ def main():
     for types in scenarios:
         for refmode in ("", "spike_mean"):
             env = dict(os.environ, TYPES=",".join(types), REFMODE=refmode)
-            js = json.loads(subprocess.check_output(["node", str(ROOT / "tools" / "js_dump.js"), str(METHOD), *files], env=env))
-            py = py_dump(files, types, refmode)
+            js = json.loads(subprocess.check_output(["node", str(ROOT / "tools" / "js_dump.js"), str(method), *files], env=env))
+            py = py_dump(method, files, types, refmode)
             bad = []
             for sj, sp in zip(js, py):
                 for x, y in zip(sj["res"], sp["res"]):

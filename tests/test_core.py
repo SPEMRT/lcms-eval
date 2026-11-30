@@ -12,7 +12,7 @@ from lcms_eval.parser import parse_number, read_labsolutions_txt
 ROOT = Path(__file__).resolve().parent.parent
 MC_FILE = ROOT / "sample_data" / "0.02_ppb_kalb_95_uss5__meoh_Yeni_IS_012.txt"
 REF_6ML = ROOT / "tests" / "fixture_6mL_quant_reference.txt"
-METHOD = next((ROOT / "methods").glob("*.csv"))
+METHOD = ROOT / "methods" / "opioid_benzo_method_TASLAK.csv"
 pytestmark = pytest.mark.skipif(not (MC_FILE.exists() and REF_6ML.exists()),
                                 reason="Laboratuvar veri dosyaları (sample_data/, tests/fixture_*.txt) depoda yok.")
 

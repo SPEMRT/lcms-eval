@@ -73,7 +73,7 @@ def test_method_builder_reproduces_draft_method():
     m = method_from_labsolutions(read_labsolutions_txt(REF_6ML))
     assert len(m.analytes) == 39 and any("MRM izi yok" in w for w in m.warnings)
     assert fill_qualifiers(m, read_labsolutions_txt(MC_FILE)) == 30
-    draft = load_method(next((ROOT / "methods").glob("*.csv")))
+    draft = load_method(ROOT / "methods" / "opioid_benzo_method_TASLAK.csv")
     key = lambda a: (a.name, a.type, a.quant_q1, a.quant_q3, a.qual_q1, a.qual_q3, a.istd, a.expected_rt)
     assert [key(a) for a in m.analytes] == [key(a) for a in draft.analytes]
     f = m.by_name("Fentanyl")
@@ -84,7 +84,7 @@ def test_method_builder_reproduces_draft_method():
 def test_batch_calibration_and_concentration():
     from lcms_eval.evaluate import Settings, evaluate_sample, refresh_batch
     from lcms_eval.method import load_method
-    m = load_method(next((ROOT / "methods").glob("*.csv")))
+    m = load_method(ROOT / "methods" / "opioid_benzo_method_TASLAK.csv")
     files = sorted((ROOT / "sample_data").glob("*.txt"))
     s = Settings(conc_unit="ppb")
     srs = [evaluate_sample(read_labsolutions_txt(f), m, s) for f in files]
@@ -111,7 +111,7 @@ def test_batch_calibration_and_concentration():
 def test_recovery_and_spike_reference():
     from lcms_eval.evaluate import Settings, evaluate_sample, refresh_batch
     from lcms_eval.method import load_method
-    m = load_method(next((ROOT / "methods").glob("*.csv")))
+    m = load_method(ROOT / "methods" / "opioid_benzo_method_TASLAK.csv")
     files = sorted((ROOT / "sample_data").glob("*.txt"))
     s = Settings()
     srs = [evaluate_sample(read_labsolutions_txt(f), m, s) for f in files]

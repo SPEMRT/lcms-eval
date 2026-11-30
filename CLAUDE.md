@@ -90,6 +90,11 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 - Masaüstü sürümünde metot listesi, Kalibrasyon sekmesi, geri kazanım paneli yok (yalnız tarayıcıda).
 
 ## Sıradaki işler (kaldığımız yer)
+0. **Bekleniyor:** kullanıcı LabSolutions ASCII çıktısında kalibrasyon/madde tablosu (Compound Table, Calibration Curve
+   vb.) seçeneğini işaretleyip bir kalibratör TXT'si gönderecek. İçinde seviye başına **girilen** konsantrasyonlar
+   varsa: parser'a o bölümü ekle (iki çekirdek), `suggest_conc_factors` yerine doğrudan madde × seviye
+   konsantrasyonunu kullan (Kalibrasyon sekmesindeki tablo bundan dolsun). Şu an Conc. (ölçülen) değerden tahmin ediliyor.
+   Ayrıca onay bekleyen: Drug+NPS için madde başına `boundary_pct` (çoğu %0.5–2; analist sınırlara en yakın).
 1. **Kullanıcı çok sayıda yeni TXT aldı** (kalibratörler 6 nokta, numuneler; LabSolutions Output Items:
    ☑ MS Chromatogram(MC) ☑ MS Compound Quantitative Results ☑ Data File Properties; TIC/MIC zararsız).
    Adım adım ilerle: (a) dosyaları `sample_data/` içine al, yapıyı ve adlandırmayı kontrol et; (b) birinden

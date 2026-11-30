@@ -338,10 +338,15 @@ class SampleResult:
     cal_conc: float | None = None     # kalibratör konsantrasyonu (sayısal)
     dilution: float = 1.0             # numune seyreltme faktörü
     spike_conc: float | None = None   # QC/spike: eklenen konsantrasyon (kalibrasyonla aynı birim)
+    conc_by_analyte: dict = field(default_factory=dict)  # madde adı -> bu numunedeki kons. (girilen × katsayının yerine)
 
     def __post_init__(self):
         if not self.sample_type:
             self.sample_type = guess_sample_type(self.sample.sample_name)
+            # LabSolutions'ta "Unknown" kaydedilmiş dosya adında "kalb" geçse de kalibratör sayılmaz (günlük kontrol vb.)
+            ls_type = str(getattr(self.sample, "sample_info", {}).get("Sample Type", "")).strip()
+            if self.sample_type == "cal" and ls_type.startswith("0"):
+                self.sample_type = "sample"
         if not self.cal_level:
             self.cal_level = guess_level(self.sample.sample_name)
         if self.cal_conc is None and self.sample_type == "cal" and self.cal_level:
@@ -350,6 +355,14 @@ class SampleResult:
         if self.spike_conc is None and self.sample_type == "qc" and self.cal_level:
             m = re.match(r"\s*(\d+(?:[.,]\d+)?)", self.cal_level)
             self.spike_conc = float(m.group(1).replace(",", ".")) if m else None
+
+    def nominal(self, a: AnalyteDef) -> float | None:
+        """Kalibratörde/spike'ta bu maddenin konsantrasyonu: madde başına girilen değer, yoksa numune kons. × katsayı."""
+        v = self.conc_by_analyte.get(a.name)
+        if v is not None:
+            return v
+        base = self.cal_conc if self.sample_type == "cal" else self.spike_conc if self.sample_type == "qc" else None
+        return base * a.factor if base is not None else None
 
     def get(self, name: str) -> AnalyteResult | None:
         for r in self.results:
@@ -560,8 +573,8 @@ def apply_calibration(samples: list[SampleResult], s: Settings) -> dict[str, cal
         for sr in cals:
             r = sr.get(a.name)
             y = r.cal_response if (r is not None and _found(r)) else None
-            pts.append((sr, r, sr.cal_conc * a.factor, y, r is not None and not r.cal_excluded and y is not None))
-        used = [(x, y) for _, _, x, y, u in pts if u]
+            pts.append((sr, r, sr.nominal(a), y, r is not None and not r.cal_excluded and y is not None))
+        used = [(x, y) for _, _, x, y, u in pts if u and x is not None]
         curve = cal_mod.fit([p[0] for p in used], [p[1] for p in used], s.cal_model, s.cal_weighting)
         if curve is not None:
             curves[a.name] = curve
@@ -584,8 +597,8 @@ def apply_calibration(samples: list[SampleResult], s: Settings) -> dict[str, cal
             c = curve.concentration(y)
             if sr.sample_type == "cal" and sr.cal_conc:
                 r.conc = c
-                nom = sr.cal_conc * a.factor
-                if not r.cal_excluded and c is not None:
+                nom = sr.nominal(a)
+                if not r.cal_excluded and c is not None and nom:
                     r.cal_accuracy = 100.0 * c / nom
                     lim = cal_mod.accuracy_limit(nom, curve.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct)
                     if abs(r.cal_accuracy - 100.0) > lim:
@@ -629,13 +642,54 @@ def apply_recovery(samples: list[SampleResult], s: Settings) -> None:
             if not sr.spike_conc:
                 r.flags.append(Flag(INFO, "RECOVERY_NO_SPIKE", "Geri kazanım için eklenen konsantrasyonu girin."))
                 continue
-            r.recovery = 100.0 * (r.conc - blank_mean) / (sr.spike_conc * a.factor)
+            nom = sr.nominal(a)
+            if not nom:
+                r.flags.append(Flag(INFO, "RECOVERY_NO_SPIKE", "Geri kazanım için eklenen konsantrasyonu girin."))
+                continue
+            r.recovery = 100.0 * (r.conc - blank_mean) / nom
             bl_txt = f", blank ortalaması {blank_mean:.4g} çıkarıldı" if blank_mean else ""
             if not (s.recovery_min_pct <= r.recovery <= s.recovery_max_pct):
                 r.flags.append(Flag(WARN, "RECOVERY_OUT", f"Geri kazanım %{r.recovery:.0f} (kabul %{s.recovery_min_pct:g}–"
                                                           f"%{s.recovery_max_pct:g}{bl_txt})."))
             else:
                 r.flags.append(Flag(INFO, "RECOVERY_INFO", f"Geri kazanım %{r.recovery:.0f}{bl_txt}."))
+
+
+NICE_FACTORS = (0.001, 0.002, 0.0025, 0.005, 0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0,
+                2.0, 2.5, 4.0, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0, 1000.0)
+
+
+def suggest_conc_factors(samples: list[SampleResult]) -> list[dict]:
+    """Kalibratörlerdeki LabSolutions konsantrasyonu (Conc.) / girilen kalibratör kons. oranından madde başına
+    katsayı önerir: en çok kalibratörün ±%35 içinde kaldığı yuvarlak değer (eşitlikte medyana en yakını). En az 3
+    kalibratör ve en az %40'ı uymalı; metottakinden farklıysa öneri verir. Dönen: [{analyte, factor, current,
+    median, n, agree}]."""
+    cals = [sr for sr in samples if sr.sample_type == "cal" and sr.cal_conc]
+    if not cals:
+        return []
+    out = []
+    for a in [r.analyte for r in cals[0].results if not r.analyte.is_istd]:
+        ratios = []
+        for sr in cals:
+            r = sr.get(a.name)
+            ls = r.ls_ref if r is not None else None
+            try:
+                c = float(ls.get("Conc.")) if ls else None
+            except (TypeError, ValueError):
+                c = None
+            if c is not None and c > 0:
+                ratios.append(c / sr.cal_conc)
+        if len(ratios) < 3:
+            continue
+        med = float(np.median(ratios))
+        agree = lambda f: sum(1 for x in ratios if abs(x / f - 1) <= 0.35)
+        nice = max(NICE_FACTORS, key=lambda f: (agree(f), -abs(np.log(med / f))))
+        k = agree(nice)
+        if k < 0.4 * len(ratios):
+            continue
+        if abs(nice - a.factor) > 1e-12:
+            out.append({"analyte": a.name, "factor": nice, "current": a.factor, "median": med, "n": len(ratios), "agree": k})
+    return out
 
 
 def refresh_batch(samples: list[SampleResult], s: Settings) -> dict[str, ir_mod.Reference]:

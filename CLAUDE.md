@@ -49,6 +49,13 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
     kullanıcı onayladı → metotta `fixed` %11.6 / %95.1; solvent kalibratörlerinde bu ikisi FAIL görünebilir);
     10 ppb kalb_001'de 5F-MDMB-PICA-D5 düşük. JWH-210 ve MDMA "YALNIZ TARAMA" (yalnız not; program yine kons.
     hesaplar). 4F-MDMB-BINACA metaboliti karışımda mı belirsiz (not eklendi).
+  - **Madde başına konsantrasyon:** `SampleResult.conc_by_analyte` / JS `sr.concByAnalyte` (madde → kons.) varsa
+    `nominal()` onu, yoksa numune kons. × `conc_factor` kullanır. Arayüz: Kalibrasyon sekmesinde "Madde başına
+    konsantrasyonlar" tablosu (seviye × madde, Excel'den yapıştırma; `state.levelConc`, `syncConcOverrides`).
+  - **Öneriler** (Kalibrasyon sekmesi): `suggest_conc_factors` / `suggestConcFactors` — LabSolutions `Conc.` /
+    kalibratör kons. oranından yuvarlak katsayı (≥%40 kalibratör ±%35 içinde); "uygula" metoda kaydeder.
+    Aralık ≥20 kat ve ağırlıksızsa 1/x önerisi. Öğrenci akışı: Metot TXT'den oluştur → Kalibratör yükle → öneriyi uygula.
+  - LabSolutions `Sample Type` "0:Unknown" olan dosya adında "kalb" geçse de kalibratör sayılmaz (iki çekirdekte).
   - Hazır metotlar tarayıcıda `builtinOrig` ile tutulur: kullanıcı değiştirmediyse sitedeki yeni sürüm otomatik alınır. Tarayıcıda
   metotlar `localStorage`'da liste olarak tutulur; ayarlar `lcmseval.settings` (`_v: 3`).
 

@@ -21,7 +21,7 @@ from lcms_eval.parser import read_labsolutions_txt  # noqa: E402
 DEFAULT_METHOD = ROOT / "methods" / "opioid_benzo_method_TASLAK.csv"
 
 
-def py_dump(method, files, types, refmode):
+def py_dump(method, files, types, refmode, override=False):
     m = load_method(method)
     s = Settings(**({"ratio_reference_mode": refmode} if refmode else {}))
     srs = [evaluate_sample(read_labsolutions_txt(f), m, s) for f in files]
@@ -31,6 +31,11 @@ def py_dump(method, files, types, refmode):
     for sr in srs:
         if sr.sample_type == "qc":
             sr.spike_conc = 0.05
+    if override:  # madde başına konsantrasyon: her kalibratörde ilk hedef maddeye 0.7 × numune kons.
+        tg = next(a for a in m.analytes if not a.is_istd)
+        for sr in srs:
+            if sr.sample_type == "cal" and sr.cal_conc:
+                sr.conc_by_analyte = {tg.name: 0.7 * sr.cal_conc}
     refresh_batch(srs, s)
     return [{"t": sr.sample_type, "res": [{
         "a": r.analyte.name,
@@ -64,10 +69,10 @@ def main():
     scenarios = [[""] * n, (["cal"] * max(1, n - 2) + ["qc", "blank"])[:n]]
     total_bad = 0
     for types in scenarios:
-        for refmode in ("", "spike_mean"):
-            env = dict(os.environ, TYPES=",".join(types), REFMODE=refmode)
+        for refmode, override in (("", False), ("spike_mean", False), ("", True)):
+            env = dict(os.environ, TYPES=",".join(types), REFMODE=refmode, OVERRIDE="1" if override else "")
             js = json.loads(subprocess.check_output(["node", str(ROOT / "tools" / "js_dump.js"), str(method), *files], env=env))
-            py = py_dump(method, files, types, refmode)
+            py = py_dump(method, files, types, refmode, override)
             bad = []
             for sj, sp in zip(js, py):
                 for x, y in zip(sj["res"], sp["res"]):
@@ -77,7 +82,7 @@ def main():
                     if x["d"] != y["d"] or x["st"] != y["st"] or x["fl"] != y["fl"]:
                         bad.append((y["a"], "durum/uyarı", x["fl"], y["fl"]))
             total_bad += len(bad)
-            print(f"tipler={','.join(t or '-' for t in types)} referans={refmode or 'varsayılan'}: {len(bad)} fark",
+            print(f"tipler={','.join(t or '-' for t in types)} referans={refmode or 'varsayılan'}{' madde-kons.' if override else ''}: {len(bad)} fark",
                   *[f"\n  {b}" for b in bad[:3]])
     print("SONUÇ:", "AYNI" if total_bad == 0 else f"{total_bad} FARK")
     return 0 if total_bad == 0 else 1

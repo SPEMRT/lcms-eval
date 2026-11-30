@@ -7,6 +7,7 @@ const srs = process.argv.slice(3).map((f) => C.evaluateSample(C.readLabSolutions
 if (process.env.TYPES) process.env.TYPES.split(",").forEach((t, i) => { if (srs[i] && t) srs[i].sampleType = t; });
 const st = Object.assign({}, C.DEFAULT_SETTINGS, process.env.REFMODE ? { ratio_reference_mode: process.env.REFMODE } : {});
 srs.forEach((sr) => { if (sr.sampleType === "qc") sr.spikeConc = 0.05; });
+if (process.env.OVERRIDE) { const tg = m.analytes.find((a) => !C.isIstd(a)); srs.forEach((sr) => { if (sr.sampleType === "cal" && sr.calConc) sr.concByAnalyte = { [tg.name]: 0.7 * sr.calConc }; }); }
 C.refreshBatch(srs, st);
 console.log(JSON.stringify(srs.map((sr) => ({ t: sr.sampleType, res: sr.results.map((r) => ({
   a: r.analyte.name,

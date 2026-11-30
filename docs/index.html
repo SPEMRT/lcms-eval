@@ -103,6 +103,15 @@ td .tol { color: var(--muted); font-size: 11px; }
 canvas#chart { width: 100%; height: 100%; display: block; cursor: crosshair; }
 .chart-hint { font-size: 11.5px; color: var(--muted); }
 .toolrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.suggest { margin: 0 16px 12px; border: 1px solid var(--warn-fg); background: var(--warn-bg); color: var(--fg); border-radius: 6px; padding: 10px 14px; display: grid; gap: 8px; font-size: 13px; }
+.suggest b.h { color: var(--warn-fg); }
+.suggest .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.suggest ul { margin: 0; padding-left: 1.2em; }
+.conc-grid { margin: 0 16px 12px; }
+.conc-grid summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.conc-grid table input { width: 78px; font-family: var(--mono); font-size: 12px; padding: 2px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--fg); text-align: right; }
+.conc-grid table input.ovr { border-color: var(--quant); background: var(--sel); font-weight: 600; }
+.conc-grid td.fac { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .toolrow label { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; margin-right: auto; }
 .readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
 .ro { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -240,7 +249,15 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <div class="toolrow"><label for="concUnit">Birim <input id="concUnit" class="unit-in" placeholder="ör. ppb"></label>
         <span class="note" id="calNote"></span></div>
     </div>
+    <div class="suggest" id="calSuggest" hidden></div>
     <div class="tbl-wrap"><table class="cal-tbl" id="calTable"></table></div>
+    <details class="conc-grid" id="concGridBox">
+      <summary>Madde başına konsantrasyonlar</summary>
+      <p class="note" style="font-style:normal">Her hücre: o kalibratör seviyesinde maddenin konsantrasyonu. Varsayılan = kalibratör konsantrasyonu × metottaki katsayı.
+        Farklı olanları yazın ya da Excel'den bir bloğu kopyalayıp bir hücreye yapıştırın (satırlar madde sırasıyla, sütunlar seviye sırasıyla). Değiştirilen hücreler kalın görünür.</p>
+      <div class="toolrow" style="margin:6px 0"><button id="concGridReset">Varsayılana döndür</button><span class="note" id="concGridNote"></span></div>
+      <div class="tbl-wrap" style="max-height: 50vh"><table id="concGrid"></table></div>
+    </details>
     <div class="calgrid">
       <div><span class="side-h">Madde</span><div class="cal-list" id="calAnalytes"></div></div>
       <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
@@ -301,7 +318,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     <div class="pad">
       <p><b>1.</b> LabSolutions'ta <i>File Conversion → Convert LabSolutions Data File to ASCII File → Output Items</i> altında
         <b>MS Chromatogram (MC)</b> işaretli olarak TXT oluşturun. <b>MS Quantitative Results</b> de işaretlenirse LabSolutions sınırları mor kesikli çizgiyle gösterilir ve alan farkı kontrol edilir.</p>
-      <p><b>2.</b> Üstten metodu seçin (ya da <i>Metot TXT'den oluştur</i> ile LabSolutions'ın "MS Quantitative Results" içeren TXT'sinden oluşturun). Sonra <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyip Kalibrasyon sekmesinde konsantrasyonlarını girin, <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
+      <p><b>2.</b> Üstten metodu seçin (ya da <i>Metot TXT'den oluştur</i> ile LabSolutions'ın "MS Quantitative Results" içeren TXT'sinden oluşturun). Sonra <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyip Kalibrasyon sekmesinde konsantrasyonlarını kontrol edin (dosya adından okunur). Kalibrasyon sekmesindeki <i>Öneriler</i> kutusu, LabSolutions sonuçlarına göre konsantrasyonu farklı olan maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir; uygulanan katsayı metoda kaydedilir. Bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
       <p><b>3.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin.</p>
       <p><b>4.</b> <kbd>↑</kbd> <kbd>↓</kbd> analitler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer. Yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = onaylandı, gri = pik yok.</p>
       <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
@@ -390,6 +407,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     chip.title = m.name;
     if (m.warnings.length) showWarn("Metot uyarıları (" + m.name + "):\n" + m.warnings.join("\n"));
     state.samples = state.samples.map((sr) => reevaluate(sr, m));
+    syncConcOverrides();
     C.refreshBatch(state.samples, state.settings);
     state.cur = null; state.calAnalyte = null;
     renderAll();
@@ -420,7 +438,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   async function loadFiles(files, mode = "auto") {
     if (!files || !files.length) return;
     if (!state.method) { showWarn("Önce bir metot seçin ya da oluşturun."); return; }
-    const problems = [];
+    const problems = [], unknownAsSample = [];
     for (const f of files) {
       try {
         const text = await readText(f);
@@ -428,7 +446,9 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         if (file.warnings.length) problems.push(f.name + ":\n  " + file.warnings.slice(0, 8).join("\n  "));
         if (!file.traces.some((t) => t.kind === "MRM")) continue;
         const sr = C.evaluateSample(file, state.method, state.settings);
-        if (mode === "cal") {
+        const lsUnknown = String(file.sampleInfo["Sample Type"] || "").trim().startsWith("0");
+        if (mode === "cal" && lsUnknown) { sr.sampleType = sr.sampleType === "cal" ? "sample" : sr.sampleType; sr.calConc = null; unknownAsSample.push(file.sampleName || f.name); }
+        else if (mode === "cal") {
           sr.sampleType = "cal";
           const mm = /^\s*(\d+(?:[.,]\d+)?)/.exec(sr.calLevel || ""); sr.calConc = mm ? parseFloat(mm[1].replace(",", ".")) : null;
           const um = /\s(\S+)$/.exec(sr.calLevel || ""); if (!state.settings.conc_unit && um) { state.settings.conc_unit = um[1]; persistSettings(); }
@@ -436,11 +456,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         state.samples.push(sr);
       } catch (e) { problems.push(f.name + ": okunamadı (" + e.message + ")"); }
     }
+    syncConcOverrides();
     C.refreshBatch(state.samples, state.settings);
+    if (unknownAsSample.length) problems.unshift(`${unknownAsSample.length} dosya LabSolutions'ta "Unknown" (numune) olarak kayıtlı; kalibratör değil, numune olarak eklendi:\n  ` + [...new Set(unknownAsSample)].join(", "));
     showWarn(problems.length ? "Dosya uyarıları:\n" + problems.join("\n\n") : "");
     if (state.si < 0 && state.samples.length) state.si = 0;
     renderAll();
-    if (mode === "cal") { showTab("calib"); toast(files.length + " kalibratör eklendi — konsantrasyonları kontrol edin"); }
+    if (mode === "cal") { state.suggestDismissed = false; showTab("calib"); toast((files.length - unknownAsSample.length) + " kalibratör eklendi — konsantrasyonları kontrol edin"); }
     else toast(files.length + " dosya işlendi");
   }
   async function readText(f) {
@@ -533,7 +555,14 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     sr.calConc = x !== null && isFinite(x) ? x : null;
     sr.calLevel = sr.calConc !== null ? `${sr.calConc}${state.settings.conc_unit ? " " + state.settings.conc_unit : ""}` : "";
   }
+  // Madde başına kalibratör konsantrasyonları: seviye (kalibratör kons.) -> { madde: değer }; yalnız varsayılandan farklılar
+  state.levelConc = {};
+  const lvlKey = (x) => String(+(+x).toPrecision(10));
+  function syncConcOverrides() {
+    for (const sr of state.samples) sr.concByAnalyte = sr.sampleType === "cal" && sr.calConc !== null && sr.calConc !== undefined ? Object.assign({}, state.levelConc[lvlKey(sr.calConc)] || {}) : {};
+  }
   function batchChanged() {
+    syncConcOverrides();
     C.refreshBatch(state.samples, state.settings); renderSamples(); renderTable(); renderMatrix(); renderRefs();
     if (!$("view-method").hidden) renderMethod();
     if (!$("view-calib").hidden) renderCalib();
@@ -883,6 +912,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
           `<td><input type="number" step="any" min="0" id="cc-${state.samples.indexOf(sr)}" data-s="${state.samples.indexOf(sr)}" value="${sr.calConc ?? ""}" aria-label="${esc(sr.file.sampleName)} konsantrasyon"></td>` +
           `<td><button data-uncal="${state.samples.indexOf(sr)}">Numune yap</button> <button data-remove="${state.samples.indexOf(sr)}">Kaldır</button></td></tr>`).join("") + "</tbody>";
     }
+    renderSuggest(cals);
+    renderConcGrid(cals);
     // madde listesi
     const targets = state.method ? state.method.analytes.filter((a) => !C.isIstd(a)) : [];
     const ref = (name) => (state.samples[0] ? state.samples[0].results.find((r) => r.analyte.name === name) : null);
@@ -947,6 +978,73 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     });
     $("calPoints").innerHTML = rows.length ? "<thead><tr><th>Kalibratör</th><th class='n'>Kons.</th><th class='n'>Yanıt</th><th class='n'>Geri hesap</th><th class='n'>Doğruluk %</th><th></th></tr></thead><tbody>" + rows.join("") + "</tbody>" : "";
   }
+  // Öneriler: LabSolutions sonuçlarından madde başına katsayı, geniş aralıkta 1/x
+  function renderSuggest(cals) {
+    const box = $("calSuggest");
+    const fac = state.method ? C.suggestConcFactors(state.samples) : [];
+    const xs = cals.map((sr) => sr.calConc).filter((x) => x > 0), span = xs.length ? Math.max(...xs) / Math.min(...xs) : 1;
+    const wSug = state.settings.cal_weighting === "none" && span >= 20;
+    if (state.suggestDismissed || (!fac.length && !wSug)) { box.hidden = true; box.innerHTML = ""; return; }
+    const groups = {}; fac.forEach((x) => { (groups[x.factor] = groups[x.factor] || []).push(x); });
+    let h = "<b class='h'>Öneriler</b>";
+    if (fac.length) {
+      h += `<div>LabSolutions'ın bu kalibratörlerde bulduğu konsantrasyonlara göre <b>${fac.length} maddenin</b> konsantrasyonu kalibratör adındaki değerden farklı:</div><ul>` +
+        Object.keys(groups).sort((p, q) => q - p).map((f) => `<li><b>×${+f}</b> (ör. "${fmtConc(xs[0])}" kalibratörde ${fmtConc(xs[0] * f)}): ${groups[f].map((x) => esc(x.analyte) + (x.agree < 0.7 * x.n ? ` <span class="note">(${x.agree}/${x.n} kalibratör uyuyor, kontrol edin)</span>` : "")).join(", ")}</li>`).join("") +
+        `</ul><div class="row"><button class="primary" id="sugApplyFac">Katsayıları uygula ve metoda kaydet</button><span class="note">Laboratuvarın stok/karışım tablosuyla kontrol edin. Farklı bir değer gerekiyorsa aşağıdaki "Madde başına konsantrasyonlar" tablosunu kullanın.</span></div>`;
+    }
+    if (wSug) h += `<div class="row">Kalibratör aralığı ${+span.toPrecision(3)} kat (${fmtConc(Math.min(...xs))}–${fmtConc(Math.max(...xs))}): geniş aralıkta düşük noktaların doğruluğu için <b>1/x ağırlıklandırma</b> önerilir. <button id="sugApplyW">1/x kullan</button></div>`;
+    h += `<div class="row"><button id="sugDismiss">Bu önerileri gizle</button></div>`;
+    box.innerHTML = h; box.hidden = false;
+  }
+  function saveActiveMethod() {
+    const e = state.store.list.find((x) => x.name === state.store.active);
+    if (e) { e.text = C.methodToCsv(state.method); saveStore(); }
+  }
+  // Madde × seviye konsantrasyon tablosu
+  function calLevels(cals) { return [...new Set(cals.filter((sr) => sr.calConc !== null && sr.calConc !== undefined).map((sr) => +sr.calConc))].sort((p, q) => p - q); }
+  function renderConcGrid(cals) {
+    const t = $("concGrid"), levels = calLevels(cals);
+    const targets = state.method ? state.method.analytes.filter((a) => !C.isIstd(a)) : [];
+    const nOv = Object.values(state.levelConc).reduce((n, o) => n + Object.keys(o).length, 0);
+    $("concGridNote").textContent = levels.length ? `${targets.length} madde × ${levels.length} seviye · ${nOv} hücre değiştirilmiş` : "";
+    if (!levels.length || !targets.length) { t.innerHTML = '<tbody><tr><td class="empty">Önce kalibratör yükleyin.</td></tr></tbody>'; return; }
+    t.innerHTML = "<thead><tr><th>Madde</th><th class='n'>Katsayı</th>" + levels.map((l) => `<th class="n">${fmtConc(l)}${esc(unitTxt())}</th>`).join("") + "</tr></thead><tbody>" +
+      targets.map((a, i) => `<tr><td>${esc(a.name)}</td><td class="fac n">×${C.concFactor(a)}</td>` + levels.map((l, j) => {
+        const ov = (state.levelConc[lvlKey(l)] || {})[a.name], v = ov !== undefined ? ov : +(l * C.concFactor(a)).toPrecision(10);
+        return `<td><input type="number" step="any" min="0" id="cg-${i}-${j}" data-cg-r="${i}" data-cg-c="${j}" class="${ov !== undefined ? "ovr" : ""}" value="${v}" aria-label="${esc(a.name)} ${fmtConc(l)}"></td>`;
+      }).join("") + "</tr>").join("") + "</tbody>";
+  }
+  function setGridCell(r, c, raw) {
+    const levels = calLevels(calSamples()), targets = state.method.analytes.filter((a) => !C.isIstd(a));
+    const a = targets[r], l = levels[c]; if (!a || l === undefined) return;
+    const k = lvlKey(l), o = state.levelConc[k] = state.levelConc[k] || {};
+    const v = parseFloat(String(raw).trim().replace(",", "."));
+    const def = l * C.concFactor(a);
+    if (!isFinite(v) || Math.abs(v - def) <= 1e-9 * Math.max(1, Math.abs(def))) delete o[a.name]; else o[a.name] = v;
+  }
+  $("concGrid").addEventListener("change", (e) => {
+    const el = e.target; if (el.dataset.cgR === undefined) return;
+    setGridCell(+el.dataset.cgR, +el.dataset.cgC, el.value); batchChanged();
+  });
+  $("concGrid").addEventListener("paste", (e) => {
+    const el = e.target; if (el.dataset.cgR === undefined) return;
+    const text = (e.clipboardData || window.clipboardData).getData("text"); if (!/[\t\n]/.test(text.trim())) return;
+    e.preventDefault();
+    const rows = text.replace(/\r/g, "").split("\n").filter((x, i, arr) => x !== "" || i < arr.length - 1);
+    rows.forEach((line, di) => line.split("\t").forEach((cell, dj) => { if (cell.trim() !== "") setGridCell(+el.dataset.cgR + di, +el.dataset.cgC + dj, cell); }));
+    batchChanged(); toast(rows.length + " satır yapıştırıldı");
+  });
+  $("concGridReset").addEventListener("click", () => { state.levelConc = {}; batchChanged(); toast("Madde başına konsantrasyonlar varsayılana döndü"); });
+  $("calSuggest").addEventListener("click", (e) => {
+    const id = e.target.id;
+    if (id === "sugApplyFac") {
+      const fac = C.suggestConcFactors(state.samples);
+      fac.forEach((x) => { const a = state.method.analytes.find((y) => y.name === x.analyte); if (a) a.concFactor = x.factor === 1 ? null : x.factor; });
+      saveActiveMethod(); batchChanged(); toast(fac.length + " maddenin katsayısı metoda kaydedildi (" + state.store.active + ")");
+    } else if (id === "sugApplyW") {
+      state.settings.cal_weighting = "1/x"; persistSettings(); batchChanged(); toast("Kalibrasyon ağırlığı: 1/x");
+    } else if (id === "sugDismiss") { state.suggestDismissed = true; renderCalib(); }
+  });
   function renderCalSummary(targets, ref, curveOk) {
     $("calSumNote").textContent = `R² ≥ ${state.settings.cal_min_r2}, en az ${state.settings.cal_min_points} nokta, doğruluk ±%${state.settings.cal_accuracy_pct} (en düşükte ±%${state.settings.cal_accuracy_lloq_pct})`;
     let h = "<thead><tr><th>Madde</th><th class='n'>Eğim</th><th class='n'>Kesişim</th><th class='n'>R²</th><th class='n'>n</th><th class='n'>Aralık</th><th class='n'>Sınır dışı nokta</th><th class='n'>LS eğimi</th><th>Durum</th></tr></thead><tbody>";

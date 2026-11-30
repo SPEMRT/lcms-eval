@@ -133,3 +133,44 @@ def test_recovery_and_spike_reference():
     srs[2].spike_conc = None
     refresh_batch(srs, s)
     assert fq.recovery is None and any(f.code == "RECOVERY_NO_SPIKE" for f in fq.flags)
+
+
+DRUG_NPS = ROOT / "methods" / "drug_nps_metot_TASLAK.csv"
+DRUG_CAL = ROOT / "sample_data" / "drug_nps" / "kalibrasyon"
+
+
+@pytest.mark.skipif(not DRUG_CAL.exists(), reason="Drug+NPS kalibratörleri yok (sample_data/drug_nps/kalibrasyon)")
+def test_conc_factor_suggestion_drug_nps():
+    """TXT'den oluşturulan (katsayısız) metotta kannabinoidler için ×0.1 önerilmeli, diğerleri için öneri olmamalı."""
+    from lcms_eval.evaluate import Settings, evaluate_sample, suggest_conc_factors
+    from lcms_eval.method import load_method
+    from lcms_eval.method_builder import method_from_labsolutions
+    from lcms_eval.parser import read_labsolutions_txt
+    files = sorted(DRUG_CAL.glob("* ppb kalb_0[0-4]*.txt"))
+    raws = [read_labsolutions_txt(f) for f in files]
+    raws = [r for r in raws if r.sample_info.get("Sample Type", "").startswith("1")]
+    m = method_from_labsolutions(raws[0])
+    s = Settings()
+    srs = [evaluate_sample(r, m, s) for r in raws]
+    sug = {x["analyte"]: x["factor"] for x in suggest_conc_factors(srs)}
+    ref = {a.name: a.factor for a in load_method(DRUG_NPS).analytes if not a.is_istd}
+    for name, f in ref.items():
+        if f != 1.0 and name != "4F-MDMB BINACA N-(4-hydroxybutyl) metabolite":
+            assert sug.get(name) == f, name
+        if f == 1.0:
+            assert name not in sug, name
+
+
+def test_conc_by_analyte_overrides_nominal():
+    from lcms_eval.evaluate import SampleResult
+    from lcms_eval.method import AnalyteDef
+    a = AnalyteDef(id="1", name="X", type="Target", quant_q1=1, quant_q3=2, qual_q1=None, qual_q3=None,
+                   expected_rt=None, rt_tol=None, istd="", expected_ratio=None, ratio_tol=None, conc_factor=0.1)
+
+    class F:
+        sample_name = "5 ppb kalb"
+    sr = SampleResult(F(), [])
+    assert sr.sample_type == "cal" and sr.cal_conc == 5
+    assert abs(sr.nominal(a) - 0.5) < 1e-12
+    sr.conc_by_analyte["X"] = 0.8
+    assert sr.nominal(a) == 0.8

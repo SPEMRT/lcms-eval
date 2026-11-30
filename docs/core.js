@@ -386,6 +386,13 @@
   }
   const isIstd = (a) => a.type.trim().toUpperCase() === "ISTD";
   const concFactor = (a) => (a && a.concFactor ? a.concFactor : 1);   // kalibratör/spike kons. = girilen × katsayı
+  // Kalibratörde/spike'ta bu maddenin konsantrasyonu: madde başına girilen değer, yoksa numune kons. × katsayı (Python SampleResult.nominal)
+  function nominal(sr, a) {
+    const v = sr.concByAnalyte ? sr.concByAnalyte[a.name] : undefined;
+    if (v !== undefined && v !== null) return v;
+    const base = sr.sampleType === "cal" ? sr.calConc : sr.sampleType === "qc" ? sr.spikeConc : null;
+    return base !== null && base !== undefined ? base * concFactor(a) : null;
+  }
   const quantLabel = (a) => `${a.quantQ1.toFixed(1)}>${a.quantQ3.toFixed(1)}`;
   const qualLabel = (a) => (a.qualQ1 === null ? "" : `${a.qualQ1.toFixed(1)}>${a.qualQ3.toFixed(1)}`);
 
@@ -546,7 +553,7 @@
   }
   function evaluateSample(file, method, s) {
     const sr = { file, results: method.analytes.map((a) => evaluateAnalyte(file, a, s)),
-      sampleType: guessSampleType(file.sampleName), calLevel: guessLevel(file.sampleName), calConc: null, dilution: 1, spikeConc: null };
+      sampleType: lsAwareType(file), calLevel: guessLevel(file.sampleName), calConc: null, dilution: 1, spikeConc: null, concByAnalyte: {} };
     if (sr.sampleType === "cal" && sr.calLevel) { const mm = /^\s*(\d+(?:[.,]\d+)?)/.exec(sr.calLevel); sr.calConc = mm ? parseFloat(mm[1].replace(",", ".")) : null; }
     if (sr.sampleType === "qc" && sr.calLevel) { const mm = /^\s*(\d+(?:[.,]\d+)?)/.exec(sr.calLevel); sr.spikeConc = mm ? parseFloat(mm[1].replace(",", ".")) : null; }
     linkIstd(sr);
@@ -621,6 +628,11 @@
     if (/\bqc|spike|\bspk|fortif|katk[iı]l/.test(n)) return "qc";
     if (/kal[ib]|kalib|\bcal|std|standart/.test(n)) return "cal";
     return "sample";
+  }
+  // LabSolutions'ta "Unknown" kaydedilmiş dosya adında "kalb" geçse de kalibratör sayılmaz (Python SampleResult ile aynı)
+  function lsAwareType(file) {
+    const t = guessSampleType(file.sampleName), ls = String((file.sampleInfo || {})["Sample Type"] || "").trim();
+    return t === "cal" && ls.startsWith("0") ? "sample" : t;
   }
   function guessLevel(name) {
     const m = /(\d+(?:[.,]\d+)?)\s*(ppb|ppt|ng\/ml|µg\/l|ug\/l)/i.exec(name);
@@ -717,13 +729,44 @@
         r.flags = r.flags.filter((f) => !REC_CODES.includes(f.code)); r.recovery = null;
         if (sr.sampleType !== "qc" || isIstd(a) || r.conc === null || !foundPeak(r)) continue;
         if (!sr.spikeConc) { r.flags.push({ level: INFO, code: "RECOVERY_NO_SPIKE", message: "Geri kazanım için eklenen konsantrasyonu girin." }); continue; }
-        r.recovery = 100 * (r.conc - blankMean) / (sr.spikeConc * concFactor(a));
+        const nom = nominal(sr, a);
+        if (!nom) { r.flags.push({ level: INFO, code: "RECOVERY_NO_SPIKE", message: "Geri kazanım için eklenen konsantrasyonu girin." }); continue; }
+        r.recovery = 100 * (r.conc - blankMean) / nom;
         const blTxt = blankMean ? `, blank ortalaması ${+blankMean.toPrecision(4)} çıkarıldı` : "";
         if (!(s.recovery_min_pct <= r.recovery && r.recovery <= s.recovery_max_pct))
           r.flags.push({ level: WARN, code: "RECOVERY_OUT", message: `Geri kazanım %${Math.round(r.recovery)} (kabul %${s.recovery_min_pct}–%${s.recovery_max_pct}${blTxt}).` });
         else r.flags.push({ level: INFO, code: "RECOVERY_INFO", message: `Geri kazanım %${Math.round(r.recovery)}${blTxt}.` });
       }
     }
+  }
+  const NICE_FACTORS = [0.001, 0.002, 0.0025, 0.005, 0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1,
+    2, 2.5, 4, 5, 10, 20, 25, 50, 100, 1000];
+  // Python suggest_conc_factors ile aynı: LabSolutions Conc. / kalibratör kons. oranından madde başına katsayı önerisi
+  function suggestConcFactors(samples) {
+    const cals = samples.filter((sr) => sr.sampleType === "cal" && sr.calConc);
+    if (!cals.length) return [];
+    const out = [];
+    for (const a of cals[0].results.map((r) => r.analyte).filter((x) => !isIstd(x))) {
+      const ratios = [];
+      for (const sr of cals) {
+        const r = sr.results.find((x) => x.analyte.name === a.name), ls = r ? r.lsRef : null;
+        const c = ls ? parseFloat(ls["Conc."]) : NaN;
+        if (isFinite(c) && c > 0) ratios.push(c / sr.calConc);
+      }
+      if (ratios.length < 3) continue;
+      const srt = ratios.slice().sort((x, y) => x - y), k = srt.length;
+      const med = k % 2 ? srt[(k - 1) / 2] : (srt[k / 2 - 1] + srt[k / 2]) / 2;
+      const agree = (f) => ratios.filter((x) => Math.abs(x / f - 1) <= 0.35).length;
+      let nice = NICE_FACTORS[0];
+      for (const f of NICE_FACTORS) {
+        const d = agree(f) - agree(nice);
+        if (d > 0 || (d === 0 && Math.abs(Math.log(med / f)) < Math.abs(Math.log(med / nice)))) nice = f;
+      }
+      const nAgree = agree(nice);
+      if (nAgree < 0.4 * ratios.length) continue;
+      if (Math.abs(nice - concFactor(a)) > 1e-12) out.push({ analyte: a.name, factor: nice, current: concFactor(a), median: med, n: ratios.length, agree: nAgree });
+    }
+    return out;
   }
   function refreshBatch(samples, s) {
     samples.forEach(linkIstd);
@@ -794,8 +837,8 @@
       const rs = samples.map((sr) => [sr, get(sr, a.name)]);
       for (const [, r] of rs) { if (!r) continue; r.flags = r.flags.filter((f) => !CAL_CODES.includes(f.code)); r.conc = null; r.curve = null; r.calAccuracy = null; }
       if (isIstd(a) || !cals.length) continue;
-      const pts = cals.map((sr) => { const r = get(sr, a.name); const y = r && foundPeak(r) ? calResponse(r) : null; return [sr, r, sr.calConc * concFactor(a), y, !!r && !r.calExcluded && y !== null]; });
-      const used = pts.filter((p) => p[4]);
+      const pts = cals.map((sr) => { const r = get(sr, a.name); const y = r && foundPeak(r) ? calResponse(r) : null; return [sr, r, nominal(sr, a), y, !!r && !r.calExcluded && y !== null]; });
+      const used = pts.filter((p) => p[4] && p[2] !== null);
       const curve = CAL.fit(used.map((p) => p[2]), used.map((p) => p[3]), s.cal_model, s.cal_weighting);
       if (curve) {
         curves[a.name] = curve;
@@ -810,8 +853,8 @@
         const c = CAL.inverse(curve, y);
         if (sr.sampleType === "cal" && sr.calConc) {
           r.conc = c;
-          const nom = sr.calConc * concFactor(a);
-          if (!r.calExcluded && c !== null) {
+          const nom = nominal(sr, a);
+          if (!r.calExcluded && c !== null && nom) {
             r.calAccuracy = 100 * c / nom;
             const lim = CAL.accuracyLimit(nom, curve.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct);
             if (Math.abs(r.calAccuracy - 100) > lim) r.flags.push({ level: WARN, code: "CAL_ACCURACY", message: `Kalibratör geri hesaplama %${Math.round(r.calAccuracy)} (sınır ±%${lim}).` });
@@ -879,7 +922,7 @@
     status, evaluateSample, evaluateAnalyte, updateFlags, setQuantBounds, reintegrateAuto,
     linkIstd, batchIstdCheck, median, interp, IR, SAMPLE_TYPES, guessSampleType, guessLevel, ratioConfig,
     applyIonRatio, refreshBatch, ionDecision, matrixSummary, CAL, calResponse, applyCalibration,
-    methodFromLabSolutions, fillQualifiers, concFactor,
+    methodFromLabSolutions, fillQualifiers, concFactor, nominal, suggestConcFactors,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LCMSCore = api;

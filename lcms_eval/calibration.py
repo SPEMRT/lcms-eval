@@ -3,7 +3,7 @@
 Yanıt (LabSolutions iç standart yöntemi): y = analit alanı / iç standart alanı (iç standart yoksa alan).
 Eğri: y = a1·x + a0 (doğrusal) veya y = a2·x² + a1·x + a0 (ikinci derece), ağırlıksız, 1/x veya 1/x².
 Konsantrasyon: eğrinin tersi; numunede seyreltme faktörüyle çarpılır.
-6 mL LabSolutions tablosundaki katsayılarla (y = 1st·x + Constant) konsantrasyon birebir doğrulanmıştır.
+LabSolutions katsayılarıyla (y = 1st·x + Constant) konsantrasyon birebir doğrulanmıştır (Drug+NPS 0.5 ppb kalibratörü, 32 madde).
 """
 from __future__ import annotations
 

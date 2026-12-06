@@ -8,10 +8,8 @@ from lcms_eval import calibration as cal
 from lcms_eval.parser import parse_number, read_labsolutions_txt
 
 ROOT = Path(__file__).resolve().parent.parent
-REF_6ML = ROOT / "tests" / "fixture_6mL_quant_reference.txt"
-MC_FILE = ROOT / "sample_data" / "0.02_ppb_kalb_95_uss5__meoh_Yeni_IS_012.txt"
-needs_data = pytest.mark.skipif(not (REF_6ML.exists() and MC_FILE.exists()),
-                                reason="Laboratuvar veri dosyaları depoda yok.")
+KALB = ROOT / "sample_data" / "drug_nps" / "0.5 ppb kalb_008.txt"
+needs_data = pytest.mark.skipif(not KALB.exists(), reason="Drug+NPS kalibratörü (sample_data/drug_nps/0.5 ppb kalb_008.txt) yok.")
 X = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5]
 
 
@@ -47,9 +45,9 @@ def test_too_few_points():
 
 @needs_data
 def test_labsolutions_concentrations_reproduced():
-    """6 mL: (alan / ISTD alanı − Constant) / 1st = LabSolutions Conc. (tüm hedef maddeler)."""
+    """(alan / ISTD alanı − Constant) / 1st = LabSolutions Conc. (tüm hedef maddeler)."""
     from lcms_eval.method_builder import method_from_labsolutions
-    f = read_labsolutions_txt(REF_6ML)
+    f = read_labsolutions_txt(KALB)
     m = method_from_labsolutions(f)
     rows = {r["Name"]: r for r in f.quant_results}
     istd_area = {a.name: parse_number(rows[a.name]["Area"]) for a in m.analytes
@@ -63,38 +61,62 @@ def test_labsolutions_concentrations_reproduced():
         conc = curve.concentration(parse_number(r["Area"]) / istd_area[a.istd])
         assert conc == pytest.approx(parse_number(r["Conc."]), abs=0.0015), a.name
         checked += 1
-    assert checked >= 25
+    assert checked >= 30
 
 
 @needs_data
-def test_method_builder_reproduces_draft_method():
+def test_method_builder_reproduces_drug_nps_method():
     from lcms_eval.method import load_method
-    from lcms_eval.method_builder import fill_qualifiers, method_from_labsolutions
-    m = method_from_labsolutions(read_labsolutions_txt(REF_6ML))
-    assert len(m.analytes) == 39 and any("MRM izi yok" in w for w in m.warnings)
-    assert fill_qualifiers(m, read_labsolutions_txt(MC_FILE)) == 30
-    draft = load_method(ROOT / "methods" / "opioid_benzo_method_TASLAK.csv")
+    from lcms_eval.method_builder import method_from_labsolutions
+    m = method_from_labsolutions(read_labsolutions_txt(KALB))
+    assert len(m.analytes) == 45
+    draft = load_method(ROOT / "methods" / "drug_nps_metot_TASLAK.csv")
     key = lambda a: (a.name, a.type, a.quant_q1, a.quant_q3, a.qual_q1, a.qual_q3, a.istd, a.expected_rt)
     assert [key(a) for a in m.analytes] == [key(a) for a in draft.analytes]
     f = m.by_name("Fentanyl")
-    assert (f.ls_curve, f.ls_curve_a1) == ("Linear", pytest.approx(1.178445))
+    assert f.ls_curve == "Linear" and f.ls_curve_a1 == pytest.approx(0.9908169)
+
+
+def _scaled_batch(levels, sample_k=None):
+    """Kalibratörün hedef izlerini k katına ölçekleyip (ISTD sabit) farklı seviyeler üret (yalnız test için)."""
+    import copy
+    from lcms_eval.evaluate import Settings, evaluate_sample
+    from lcms_eval.method import load_method
+    m = load_method(ROOT / "methods" / "drug_nps_metot_TASLAK.csv")
+    raw = read_labsolutions_txt(KALB)
+    istd = {(round(q1, 1), round(q3, 1)) for a in m.analytes if a.is_istd
+            for q1, q3 in ((a.quant_q1, a.quant_q3), (a.qual_q1, a.qual_q3)) if q1 is not None}
+
+    def scaled(k):
+        f = copy.deepcopy(raw)
+        for t in f.traces:
+            if t.kind == "MRM" and (round(t.q1, 1), round(t.q3, 1)) not in istd:
+                t.intensity = t.intensity * k
+        return f
+    s = Settings(conc_unit="ppb")
+    srs = []
+    for c in levels:
+        sr = evaluate_sample(scaled(c / 0.5), m, s)
+        sr.sample_type, sr.cal_conc = "cal", c
+        srs.append(sr)
+    if sample_k is not None:
+        sr = evaluate_sample(scaled(sample_k), m, s)
+        sr.sample_type, sr.cal_conc = "sample", None
+        srs.append(sr)
+    return srs, s
 
 
 @needs_data
 def test_batch_calibration_and_concentration():
-    from lcms_eval.evaluate import Settings, evaluate_sample, refresh_batch
-    from lcms_eval.method import load_method
-    m = load_method(ROOT / "methods" / "opioid_benzo_method_TASLAK.csv")
-    files = sorted((ROOT / "sample_data").glob("*.txt"))
-    s = Settings(conc_unit="ppb")
-    srs = [evaluate_sample(read_labsolutions_txt(f), m, s) for f in files]
+    from lcms_eval.evaluate import refresh_batch
+    srs, s = _scaled_batch([0.5, 1, 2], sample_k=3.0)
     refresh_batch(srs, s)
-    assert [sr.cal_conc for sr in srs[:3]] == [0.02, 0.05, 0.05] and srs[3].cal_conc is None
     fent = [sr.get("Fentanyl") for sr in srs]
     c = fent[0].curve
-    assert c is not None and c.n == 3 and (c.xmin, c.xmax) == (0.02, 0.05)
+    assert c is not None and c.n == 3 and (c.xmin, c.xmax) == (0.5, 2)
     y = fent[3].cal_response
     assert fent[3].conc == pytest.approx((y - c.a0) / c.a1)
+    assert fent[3].conc == pytest.approx(1.5, rel=0.05)                # 3 × 0.5 ppb
     assert any(f.code == "CAL_FEW" for f in fent[3].flags)          # 3 < 5 nokta
     srs[3].dilution = 2.0
     refresh_batch(srs, s)
@@ -108,29 +130,35 @@ def test_batch_calibration_and_concentration():
 
 
 @needs_data
-def test_recovery_and_spike_reference():
-    from lcms_eval.evaluate import Settings, evaluate_sample, refresh_batch
-    from lcms_eval.method import load_method
-    m = load_method(ROOT / "methods" / "opioid_benzo_method_TASLAK.csv")
-    files = sorted((ROOT / "sample_data").glob("*.txt"))
-    s = Settings()
-    srs = [evaluate_sample(read_labsolutions_txt(f), m, s) for f in files]
-    srs[2].sample_type, srs[2].spike_conc = "qc", 0.05      # 018: spike gibi (bilinen 0.05)
-    srs[3].sample_type = "blank"                             # MCX: blank gibi (yalnız test için)
+def test_conc_above_range_is_info_only():
+    from lcms_eval.evaluate import refresh_batch
+    srs, s = _scaled_batch([0.5, 1, 2, 5, 10], sample_k=40.0)      # ≈ 20 ppb > en yüksek kalibratör
     refresh_batch(srs, s)
-    fq, fb = srs[2].get("Fentanyl"), srs[3].get("Fentanyl")
-    assert fq.recovery == pytest.approx(100 * (fq.conc - fb.conc) / 0.05)
-    s2 = Settings(recovery_subtract_blank=False)
+    r = srs[-1].get("Fentanyl")
+    hi = [f for f in r.flags if f.code == "CONC_HIGH"]
+    assert hi and hi[0].level == "bilgi"
+
+
+@needs_data
+def test_recovery_and_spike_reference():
+    from lcms_eval.evaluate import Settings, refresh_batch
+    srs, s = _scaled_batch([0.5, 1, 2], sample_k=2.0)
+    blank = _scaled_batch([], sample_k=0.0)[0][0]
+    srs[-1].sample_type, srs[-1].spike_conc = "qc", 1.0            # spike gibi (bilinen 1.0)
+    blank.sample_type = "blank"
+    srs.append(blank)
+    refresh_batch(srs, s)
+    fq, fb = srs[3].get("Fentanyl"), srs[4].get("Fentanyl")
+    assert fq.recovery is not None
+    assert fq.recovery == pytest.approx(100 * (fq.conc - (fb.conc or 0)) / 1.0)
+    s2 = Settings(conc_unit="ppb", recovery_subtract_blank=False)
     refresh_batch(srs, s2)
-    assert fq.recovery == pytest.approx(100 * fq.conc / 0.05)
-    assert any(f.code in ("RECOVERY_INFO", "RECOVERY_OUT") for f in fq.flags)
-    # iyon oranı referansı spike'lı matriksten
-    s3 = Settings(ratio_reference_mode="spike_mean")
+    assert fq.recovery == pytest.approx(100 * fq.conc / 1.0)
+    s3 = Settings(conc_unit="ppb", ratio_reference_mode="spike_mean")
     refresh_batch(srs, s3)
     assert fq.ion_ref.mode == "spike_mean" and fq.ion_ref.n == 1
     assert fq.ion.reference == pytest.approx(fq.ratio)
-    assert any(f.code == "ION_RATIO_FEW_CAL" and "spike" in f.message for f in fq.flags)
-    srs[2].spike_conc = None
+    srs[3].spike_conc = None
     refresh_batch(srs, s)
     assert fq.recovery is None and any(f.code == "RECOVERY_NO_SPIKE" for f in fq.flags)
 

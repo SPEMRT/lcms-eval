@@ -10,35 +10,33 @@ from lcms_eval.method import load_method
 from lcms_eval.parser import parse_number, read_labsolutions_txt
 
 ROOT = Path(__file__).resolve().parent.parent
-MC_FILE = ROOT / "sample_data" / "0.02_ppb_kalb_95_uss5__meoh_Yeni_IS_012.txt"
-REF_6ML = ROOT / "tests" / "fixture_6mL_quant_reference.txt"
-METHOD = ROOT / "methods" / "opioid_benzo_method_TASLAK.csv"
-pytestmark = pytest.mark.skipif(not (MC_FILE.exists() and REF_6ML.exists()),
-                                reason="Laboratuvar veri dosyaları (sample_data/, tests/fixture_*.txt) depoda yok.")
+# Laboratuvar verisi depoda yok (.gitignore); dosya yoksa veriye bağlı testler atlanır.
+KALB = ROOT / "sample_data" / "drug_nps" / "0.5 ppb kalb_008.txt"
+METHOD = ROOT / "methods" / "drug_nps_metot_TASLAK.csv"
+needs_data = pytest.mark.skipif(not KALB.exists(), reason="Drug+NPS kalibratörü (sample_data/drug_nps/0.5 ppb kalb_008.txt) yok.")
 
 
 @pytest.mark.parametrize("text,val", [("5.595", 5.595), ("5,595", 5.595), (" 1 234,5 ", 1234.5),
-                                      ("1.234,5", 1234.5), ("1,234.5", 1234.5), (" 17", 17.0)])
+                                      ("1.234,5", 1234.5), ("1,234.5", 1234.5), (" 17", 17.0)])
 def test_parse_number(text, val):
     assert parse_number(text) == pytest.approx(val)
 
 
+@needs_data
 def test_mc_file_structure():
-    f = read_labsolutions_txt(MC_FILE)
+    f = read_labsolutions_txt(KALB)
     assert f.warnings == []
     kinds = [t.kind for t in f.traces]
-    assert len(f.traces) == 147 and kinds.count("MRM") == 69 and kinds.count("TIC") == 39
+    assert len(f.traces) == 176 and kinds.count("MRM") == 86 and kinds.count("TIC") == 45
     fent = f.find_mrm(337.1, 105.1)
     assert len(fent) == 1
-    t = fent[0]
-    assert (t.event, t.polarity, t.declared_points, len(t.rt)) == (17, "D+", 99, 99)
-    assert t.start_min == pytest.approx(5.127) and t.end_min == pytest.approx(6.121)
-    assert len(f.find_mrm(411.0, 100.1)) == 2  # aynı geçiş iki event'te
-    assert f.sample_name == "0.02 ppb kalb_%95 uss%5  meoh_Yeni IS_012"
+    assert f.sample_name == "0.5 ppb kalb"
+    assert f.sample_info["Sample Type"].startswith("1") and f.sample_info["Level"] == "2"
 
 
+@needs_data
 def test_tic_equals_sum_of_mrm():
-    f = read_labsolutions_txt(MC_FILE)
+    f = read_labsolutions_txt(KALB)
     for tic in (t for t in f.traces if t.kind == "TIC"):
         s = sum(t.intensity for t in f.mrm_traces() if t.event == tic.event)
         assert np.abs(s - tic.intensity).max() <= 1
@@ -58,44 +56,42 @@ def test_tolerant_parsing(tmp_path):
     assert any("300.0>200.0" in w for w in f.warnings)
 
 
-@pytest.mark.parametrize("event,start,end,area,height", [
-    (5, 4.399, 4.599, 1690624, 814458), (9, 5.104, 5.288, 745419, 269036),
-    (13, 5.313, 5.512, 685333, 201458), (17, 5.527, 5.702, 676057, 208542)])
-def test_area_matches_labsolutions(event, start, end, area, height):
-    """LabSolutions MC Peak Table (TIC) değerleri ile aynı sınırlarda alan/yükseklik."""
-    f = read_labsolutions_txt(REF_6ML)
-    t = next(t for t in f.traces if t.kind == "TIC" and t.event == event)
-    pk = integrate(t.rt, t.intensity, start, end)
-    assert pk.area == pytest.approx(area, rel=0.002)
-    assert pk.height == pytest.approx(height, rel=0.002)
+@needs_data
+def test_area_matches_labsolutions():
+    """MS Quantitative Results: LabSolutions sınırlarında bu programın alanı LabSolutions alanıyla aynı."""
+    from lcms_eval.integration import LS_COMPAT, integrate_window
+    sr = evaluate_sample(read_labsolutions_txt(KALB), load_method(METHOD), Settings())
+    devs = []
+    for r in sr.results:
+        ls = r.ls_ref
+        if not ls or not ls.get("Area") or r.quant_trace is None:
+            continue
+        t = r.quant_trace
+        pk = integrate_window(t.rt, t.intensity, float(ls["Start Time"]), float(ls["End Time"]), LS_COMPAT, mode="LS")
+        devs.append(abs(pk.area / parse_number(ls["Area"]) - 1) * 100)
+    assert len(devs) >= 40
+    assert sorted(devs)[len(devs) // 2] < 0.3 and max(devs) < 1.0
 
 
+@needs_data
 def test_quant_results_parsed():
-    f = read_labsolutions_txt(REF_6ML)
+    f = read_labsolutions_txt(KALB)
     row = next(r for r in f.quant_results if r["Name"] == "Fentanyl")
-    assert row["m/z"] == "337.1000>105.1000" and row["Area"] == "375111" and row["Mode"] == "Manual"
+    assert row["m/z"] == "337.1000>105.1000" and row["Area"] == "213525" and row["Mode"] == "Manual"
 
 
+@needs_data
 def test_fentanyl_quant_qual_ratio():
     m = load_method(METHOD)
-    sr = evaluate_sample(read_labsolutions_txt(MC_FILE), m, Settings())
+    sr = evaluate_sample(read_labsolutions_txt(KALB), m, Settings())
     r = sr.get("Fentanyl")
     assert r.quant_trace.transition == "337.1000>105.1000"
     assert r.qual_trace.transition == "336.9000>187.9000"
-    assert r.quant.rt == pytest.approx(5.595, abs=0.005)
-    assert r.qual.rt == pytest.approx(5.595, abs=0.005)
+    assert r.quant.rt == pytest.approx(5.626, abs=0.005)
     assert r.ratio == pytest.approx(100 * r.qual.area / r.quant.area)
-    assert 80 < r.ratio < 120
-    assert r.istd_area == sr.get("Fentanyl-d5").quant.area
-    set_quant_bounds(r, 5.50, 5.75, Settings())
-    assert r.manual and r.quant.start == 5.50
-
-
-def test_no_ratio_criterion_invented():
-    m = load_method(METHOD)
-    sr = evaluate_sample(read_labsolutions_txt(MC_FILE), m, Settings())
-    for r in sr.results:
-        assert not any(f.code == "RATIO_OUT" for f in r.flags)  # beklenen oran tanımlı değil
+    assert r.istd_area == sr.get(r.analyte.istd).quant.area
+    set_quant_bounds(r, 5.55, 5.78, Settings())
+    assert r.manual and r.quant.start == 5.55
 
 
 def test_method_semicolon(tmp_path):
@@ -108,10 +104,11 @@ def test_method_semicolon(tmp_path):
     assert (a.quant_q1, a.qual_q3, a.expected_rt, a.expected_ratio) == (337.1, 187.9, 5.595, 80)
 
 
+@needs_data
 def test_export(tmp_path):
     from openpyxl import load_workbook
     m = load_method(METHOD)
-    sr = evaluate_sample(read_labsolutions_txt(MC_FILE), m, Settings())
+    sr = evaluate_sample(read_labsolutions_txt(KALB), m, Settings())
     out = tmp_path / "r.xlsx"
     export_excel([sr], m, Settings(), out)
     wb = load_workbook(out)
@@ -119,53 +116,40 @@ def test_export(tmp_path):
     assert wb["Sonuçlar"].max_row == len(m.analytes) + 1
 
 
+@needs_data
 def test_istd_link_and_missing_flag():
     from lcms_eval.evaluate import link_istd
     m = load_method(METHOD)
-    sr = evaluate_sample(read_labsolutions_txt(MC_FILE), m, Settings())
+    sr = evaluate_sample(read_labsolutions_txt(KALB), m, Settings())
     fent = sr.get("Fentanyl")
-    assert fent.istd_result is sr.get("Fentanyl-d5")
-    assert fent.response == pytest.approx(fent.quant.area / sr.get("Fentanyl-d5").quant.area)
-    sr.get("Fentanyl-d5").marked_absent = True
+    istd = sr.get(fent.analyte.istd)
+    assert fent.istd_result is istd
+    assert fent.response == pytest.approx(fent.quant.area / istd.quant.area)
+    istd.marked_absent = True
     link_istd(sr)
     assert fent.istd_area is None and any(f.code == "ISTD_MISSING" for f in fent.flags)
     assert fent.status == "Kontrol et"
 
 
-def test_batch_ion_ratio_with_real_files():
+@needs_data
+def test_batch_ion_ratio_reference():
     from lcms_eval.evaluate import refresh_batch
     m = load_method(METHOD)
-    files = sorted((ROOT / "sample_data").glob("*.txt"))
-    srs = [evaluate_sample(read_labsolutions_txt(f), m, Settings()) for f in files]
+    raw = read_labsolutions_txt(KALB)
+    srs = [evaluate_sample(raw, m, Settings()) for _ in range(2)]
+    srs[1].sample_type = "sample"
     refresh_batch(srs, Settings())
-    assert [sr.sample_type for sr in srs] == ["cal", "cal", "cal", "sample"]
-    fent = [sr.get("Fentanyl") for sr in srs]
-    assert fent[0].ion_ref.n == 3
-    assert fent[0].ion.reference == pytest.approx(sum(r.ratio for r in fent[:3]) / 3)
-    assert [r.ion_decision for r in fent] == ["PASS", "PASS", "PASS", "PASS"]
-    nor = srs[3].get("Norfentanyl")                 # matrikste oranı belirgin sapan madde
-    assert nor.ion_decision == "FAIL" and any(f.code == "ION_RATIO_FAIL" for f in nor.flags)
-    srs[3].sample_type = "cal"            # numune tipi değişince referans yeniden hesaplanır
-    refresh_batch(srs, Settings())
-    assert fent[0].ion_ref.n == 4
+    cal_r, smp = srs[0].get("Fentanyl"), srs[1].get("Fentanyl")
+    assert cal_r.ion_ref.n == 1 and cal_r.ion.reference == pytest.approx(cal_r.ratio)
+    assert smp.ion_decision == "PASS"                   # aynı veri: oran referansla aynı
     for sr in srs:
-        sr.sample_type = "sample"         # kalibratör yoksa: NA + uyarı
+        sr.sample_type = "sample"                       # kalibratör yoksa: NA + uyarı
     refresh_batch(srs, Settings())
-    assert fent[0].ion_decision == "NA" and any(f.code == "ION_RATIO_NO_REF" for f in fent[0].flags)
+    assert smp.ion_decision == "NA" and any(f.code == "ION_RATIO_NO_REF" for f in smp.flags)
 
 
-def test_matrix_checks_spike_and_blank():
-    from lcms_eval.evaluate import guess_sample_type, matrix_summary, refresh_batch
+def test_guess_sample_type():
+    from lcms_eval.evaluate import guess_sample_type
     assert guess_sample_type("atik su spike 0.5 ppb") == "qc"
     assert guess_sample_type("Blank atık su") == "blank"
-    m = load_method(METHOD)
-    files = sorted((ROOT / "sample_data").glob("*.txt"))
-    srs = [evaluate_sample(read_labsolutions_txt(f), m, Settings()) for f in files]
-    srs[3].sample_type = "qc"              # MCX (spike'lı matriks)
-    srs[2].sample_type = "blank"           # yalnız test için
-    refresh_batch(srs, Settings())
-    rows = {r["analyte"]: r for r in matrix_summary(srs)}
-    assert rows["Norfentanyl"]["matrix_fail"] and "FAIL" in rows["Norfentanyl"]["note"]
-    assert rows["Metonitazene"]["note"].startswith("uygun") or "blank" in rows["Metonitazene"]["note"]
-    assert any(f.code == "BLANK_SIGNAL" for f in srs[2].get("Fentanyl").flags)
-    assert any(f.code == "HIGH_BACKGROUND" for r in srs[3].results for f in r.flags)
+    assert guess_sample_type("0.5 ppb kalb") == "cal"

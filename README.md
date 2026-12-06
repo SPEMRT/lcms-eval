@@ -64,7 +64,7 @@ Renkler: yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi 
 2. **1 · Kalibratör yükle:** Kalibratör TXT'lerini ekleyin; **Kalibrasyon** sekmesinde her birinin
    konsantrasyonunu ve birimi girin (dosya adından tahmin edilir).
 3. **2 · Numune yükle:** Numune, blank ve spike TXT'leri.
-4. Her madde için eğri: yanıt = alan / iç standart alanı (LabSolutions iç standart yöntemi; 6 mL tablosundaki
+4. Her madde için eğri: yanıt = alan / iç standart alanı (LabSolutions iç standart yöntemi; Drug+NPS kalibratöründeki
    LabSolutions konsantrasyonları bu tanımla ±0.0015 içinde yeniden üretildi). Doğrusal veya ikinci derece;
    ağırlıksız, 1/x, 1/x². Kalibratör geri hesap doğruluğu ±%15 (en düşük seviyede ±%20), R² ≥ 0.99, en az 5 nokta
    kontrol edilir; noktalar eğriden çıkarılabilir. Numune konsantrasyonu × seyreltme faktörü; aralık dışı uyarısı.
@@ -92,10 +92,10 @@ Excel ile düzenlenebilir. Program açılışta `methods` klasöründeki ilk CSV
 | ion_ratio_tolerance_pct | **Göreli** tolerans (30 → referansın ±%30'u); boşsa Ayarlar'daki varsayılan |
 | ion_ratio_tolerance_mode | `fixed` veya `tiered` (2002/657/EC: >%50 ±20, %20–50 ±25, %10–20 ±30, ≤%10 ±50) |
 | ion_ratio_basis | `area` (varsayılan) veya `height` |
-| exclude_cal_levels | Referanstan hariç tutulacak kalibratör seviyeleri, `|` ile ayrılır (ör. `0.02 ppb`) |
+| exclude_cal_levels | Referanstan hariç tutulacak kalibratör seviyeleri, `|` ile ayrılır (ör. `0.5 ppb`) |
 
-**Mevcut dosya TASLAKTIR**: geçişler 6 mL LabSolutions kantitatif tablosundan ve TXT içindeki event
-gruplamasından çıkarıldı; beklenen iyon oranları boş. Kullanmadan önce metotla doğrulayın.
+**Hazır metot (Drug+NPS) TASLAKTIR**: LabSolutions `0.5 ppb kalb` TXT'sinden "Metot TXT'den oluştur" ile üretildi. Kullanmadan önce
+metotla doğrulayın. Başka bir panel için kendi LabSolutions TXT'nizden yeni metot oluşturun.
 
 ## Hesaplama (tek pencere)
 * **Sınırlar yalnız quantifier'da bulunur.** Savitzky–Golay (2. derece, 5/7 nokta; kapatılabilir) ile yumuşatılmış
@@ -128,6 +128,6 @@ LabSolutions alanıyla fark (kantitatif sonuç dosyada varsa). Eşikler **Ayarla
 * Kod veya `docs/` klasörü değiştiğinde GitHub Pages siteyi 1–2 dakika içinde kendiliğinden yeniden yayınlar
   (tarayıcıda **Ctrl+F5** ile yenileyin).
 * Tarayıcı sayfası `web/app.html` ve `web/core.js` dosyalarından üretilir: `python build_web.py` → `docs/`.
-* Sitenin açılışta yüklediği metot `docs/metot_taslak.csv` dosyasıdır. Metot sekmesinde yapılan düzenlemeler
+* Sitenin açılışta yüklediği hazır metot `docs/metot_drug_nps_TASLAK.csv` dosyasıdır. Metot sekmesinde yapılan düzenlemeler
   yalnızca o tarayıcıda saklanır; herkes için kalıcı olması için indirilen CSV'yi bu adla `docs/` klasörüne yükleyin.
 * Laboratuvar verileri (TXT dosyaları) depoya konmaz (`.gitignore`). Veriye bağlı testler bu dosyalar yoksa atlanır.

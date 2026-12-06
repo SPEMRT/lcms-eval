@@ -13,7 +13,7 @@ Boş bırakılan alanlar "tanımlı değil" kabul edilir; program bunları tahmi
   ion_ratio_tolerance_pct  : göreli tolerans (%), boşsa Ayarlar'daki varsayılan (30 -> referansın ±%30'u)
   ion_ratio_tolerance_mode : fixed | tiered (2002/657/EC kademeli); boşsa Ayarlar'daki varsayılan
   ion_ratio_basis          : area (varsayılan) | height
-  exclude_cal_levels       : referanstan hariç tutulacak kalibratör seviyeleri, '|' ile ayrılır (ör. 0.02 ppb)
+  exclude_cal_levels       : referanstan hariç tutulacak kalibratör seviyeleri, '|' ile ayrılır (ör. 0.5 ppb)
 
 Entegrasyon (tek pencere; boşsa Ayarlar'daki değer):
   search_window_min : pik arama penceresi (beklenen RT ±, dk)

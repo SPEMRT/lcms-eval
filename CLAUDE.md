@@ -4,7 +4,8 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 
 ## Kullanıcı ve iletişim
 - Adli toksikoloji laboratuvarı. Cihaz: **Shimadzu LCMS-8045**, yazılım: **LabSolutions**. Matriks: atık su (SPE, ör. MCX),
-  kalibrasyon MeOH içinde. Analitler: opioidler, nitazenler, benzodiazepinler (39 madde, 7 döteryumlu iç standart).
+  kalibrasyon MeOH içinde. Asıl metot: **Drug+NPS** (45 madde; aşağıda). Eski Opioid+Benzo (6 mL deneme) metodu ve ona
+  ait her şey 06.12.2026'da kullanıcı isteğiyle **tamamen kaldırıldı**; gerekirse kullanıcı kendi TXT'sinden yeniden oluşturur.
 - **Türkçe** yaz. Kullanıcı yazılımcı değil: adım adım, sade, kısa anlat; kod ayrıntısına girme.
 - Kullanıcı "şimdilik bir şey yapma / önce anlamak istiyorum" derse **kod değiştirme**, yalnız açıkla.
 - Analist yalnız **ana iyonu (quantifier)** elle integre eder; ikincil iyon (qualifier) yalnız doğrulama içindir.
@@ -14,10 +15,10 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 - Depo: `SPEMRT/lcms-eval` (dal: `main`). **Tarayıcı sürümü (asıl kullanılan):** https://spemrt.github.io/lcms-eval/
   (GitHub Pages, `main` dalının `/docs` klasöründen). Push sonrası 1–2 dk'da yayınlanır; kullanıcıya **Ctrl+F5** dedirt.
 - claude.ai'de özel bir kopya da var: https://claude.ai/artifact/8xgiPw8ZcBXZChoVxjcX2e (Artifact aracıyla `url`
-  verilerek güncellenir; `web/app.html` + `core.js` + `metot_taslak.csv`).
+  verilerek güncellenir; `web/app.html` + `core.js` + `metot_drug_nps_TASLAK.csv`).
 - **Laboratuvar verisi depoya konmaz** (`.gitignore`: `sample_data/`, `tests/fixture_*.txt`, `web/ornek_*.txt`, `*.xlsx`).
-  Yeni oturumda kullanıcıdan TXT'leri tekrar yüklemesini iste; `sample_data/` içine koy. 6 mL referans dosyası
-  `tests/fixture_6mL_quant_reference.txt` olmalı (veriye bağlı testler bu dosyalar yoksa atlanır).
+  Yeni oturumda kullanıcıdan TXT'leri tekrar yüklemesini iste; `sample_data/` içine koy. Veriye bağlı testler
+  `sample_data/drug_nps/0.5 ppb kalb_008.txt` dosyasını kullanır (yoksa atlanır; kullanıcı bu dosyayı sohbete ekleyebilir).
 
 ## Mimari
 - `lcms_eval/` — **Python çekirdeği** (testler ve masaüstü sürümü bunu kullanır):
@@ -35,12 +36,12 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   girilmemiş kalibratör, < `cal_min_points` seviye, bekleyen öneri (katsayı / 1/x). Numune tipi/seyreltme/spike:
   Numuneler kartının altındaki "Seçili numune ayarları". Bu değişiklik yalnız `app.html`; çekirdek aynı.
   Madde listesi varsayılan **iç standarda göre gruplu** (ISTD gri başlık satırı + girintili maddeler; `lcmseval.groupIstd`).
-  Küçük kalibrasyon grafiğinde **noktaya tıklama** o kalibratörün pikini açar (`openPeak`), "← numuneye dön" ile geri. `python build_web.py` → `docs/index.html`, `docs/core.js`, `docs/metot_taslak.csv`.
+  Küçük kalibrasyon grafiğinde **noktaya tıklama** o kalibratörün pikini açar (`openPeak`), "← numuneye dön" ile geri.
+  `python build_web.py` → `docs/index.html`, `docs/core.js`, `docs/metot_drug_nps_TASLAK.csv`.
 - **Kural: Python ve JS çekirdeği birebir aynı sonucu vermeli.** Çekirdekte her değişiklik iki tarafa da yapılır ve
   `python tools/parity_check.py` ile doğrulanır ("SONUÇ: AYNI" olmalı). Testler: `python -m pytest -q tests`.
-- Metot dosyaları (ikisi de sitede hazır gelir, `app.html` içindeki `BUILTIN` listesi):
-  - `methods/opioid_benzo_method_TASLAK.csv` (= `web/metot_taslak.csv`): 6 mL **deneme** dosyasından; testler ve
-    `parity_check.py` varsayılan olarak bunu kullanır.
+- Metot dosyası (sitede hazır gelir, `app.html` içindeki `BUILTIN`; kaldırılan `metot_taslak.csv` tarayıcıdan da
+  silinir, `REMOVED`). Testler ve `parity_check.py` varsayılan olarak bunu kullanır:
   - `methods/drug_nps_metot_TASLAK.csv` (= `web/metot_drug_nps_TASLAK.csv`): laboratuvarın **asıl yeni metodu**
     (LabSolutions `Yesilay_Drug+NPS_20261026_Kinetex biphenyl`, 45 madde: amfetaminler, kokain, THC-COOH, ketamin,
     sentetik kannabinoidler, birkaç opioid). `0.5 ppb kalb_008.txt` (seviye 2, 27.10.2026) dosyasından
@@ -72,11 +73,12 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 ## Doğrulanmış gerçekler (değiştirirken bozma)
 - MC TXT: blok başına `m/z  N-NMS(D+)m/z Q1>Q3`; TIC(event) = Σ MRM(event) (±1). MIC'ler sıfır. Event 38/39'da yuvarlama
   kaynaklı tekrarlayan RT var (ortalama alma, sırala).
-- **Alan** = başlangıç–bitiş arası doğrusal baz üzerinde trapez, **intensity × saniye**. LabSolutions TIC pik tablosuyla
-  aynı sınırlarda < %0.2 fark (`LS_COMPAT`: uç değer tek nokta, kırpma yok).
-- **Kalibrasyon yanıtı** = alan / iç standart alanı. 6 mL tablosundaki LabSolutions konsantrasyonları LS katsayılarıyla
-  ±0.0015 içinde yeniden üretiliyor (`test_labsolutions_concentrations_reproduced`).
-- `method_from_labsolutions(6 mL) + fill_qualifiers(MC dosyası)` taslak metodu birebir üretiyor.
+- **Alan** = başlangıç–bitiş arası doğrusal baz üzerinde trapez, **intensity × saniye**. LabSolutions MS Quantitative Results
+  alanlarıyla aynı sınırlarda ortanca %0.2, en fazla %1 fark (Drug+NPS 0.5 ppb, 42 madde) (`LS_COMPAT`: uç değer tek nokta, kırpma yok).
+- **Kalibrasyon yanıtı** = alan / iç standart alanı. Drug+NPS 0.5 ppb kalibratöründe LabSolutions konsantrasyonları LS
+  katsayılarıyla ±0.0015 içinde yeniden üretiliyor (32 madde; `test_labsolutions_concentrations_reproduced`).
+- `method_from_labsolutions(0.5 ppb kalb_008)` Drug+NPS metodunun geçiş/RT/ISTD alanlarını birebir üretiyor.
+  Çok seviyeli eğri testleri kalibratörün hedef izlerini test içinde ölçekleyerek (ISTD sabit) yapılır.
 
 ## Şu anki davranış (kullanıcıyla kararlaştırıldı)
 - **Tek pencere:** sınırlar yalnız quantifier'da bulunur; qualifier aynı pencerede ölçülür (ayrı pik araması yok).
@@ -95,9 +97,7 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 - Numune tipi/seviye dosya adından tahmin edilir (kal/kalb/cal/std → kalibratör; spike/qc → QC; blank/boş → blank).
 
 ## Açık konular
-- Protonitazene/Isotonitazene aynı quant geçişini (411>100.1) paylaşıyor; qualifier ataması (72.0/72.1) metotla doğrulanmadı.
-- Para-Bromofentanyl iki satır (416>319.25 ve 415.1>295.2) şüpheli. Diazepam iç standardı Bromazolam-d5 (kullanıcı
-  "şimdilik böyle kalsın" dedi). Birden fazla qualifier çekirdekte desteklenir ama metot/arayüz tek qualifier.
+- Birden fazla qualifier çekirdekte desteklenir ama metot/arayüz tek qualifier.
 - Masaüstü sürümünde metot listesi, Kalibrasyon sekmesi, geri kazanım paneli yok (yalnız tarayıcıda).
 
 ## Sıradaki işler (kaldığımız yer)

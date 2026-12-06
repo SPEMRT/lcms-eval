@@ -154,8 +154,7 @@ const LEVELS = [0.5, 1, 2, 5, 10, 50];
 const SAMPLES = [
   ...LEVELS.map((c) => ({ name: `Kal ${c} ppb`, type: "cal", conc: c })),
   { name: "AS blank 1", type: "blank" }, { name: "AS blank 2", type: "blank" }, { name: "QC 5 ppb", type: "qc", conc: 5 },
-  ...["Ataköy giriş", "Ataköy çıkış", "Yenikapı giriş", "Yenikapı çıkış", "Tuzla giriş", "Tuzla çıkış", "Paşaköy giriş", "Paşaköy çıkış", "Baltalimanı giriş",
-    "Baltalimanı çıkış", "Ambarlı giriş", "Ambarlı çıkış", "Kadıköy giriş", "Kadıköy çıkış", "Büyükçekmece giriş", "Büyükçekmece çıkış"].map((n) => ({ name: n, type: "sample" })),
+  ...Array.from({ length: 16 }, (_, i) => `Numune ${i + 1}`).map((n) => ({ name: n, type: "sample" })),
 ];
 function mk(s, a) {
   let present, conc;

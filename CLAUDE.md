@@ -25,7 +25,15 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   `method.py` (metot CSV), `method_builder.py` (TXT'den metot), `evaluate.py` (numune × madde değerlendirme, seri
   düzeyi: `refresh_batch`), `export.py` (Excel), `gui.py` (PySide6 masaüstü; tarayıcı sürümünün gerisinde).
 - `web/core.js` — **aynı çekirdeğin JavaScript karşılığı** (tarayıcı). `web/app.html` — arayüz (tek sayfa; canvas grafik,
-  SheetJS ile Excel). `python build_web.py` → `docs/index.html`, `docs/core.js`, `docs/metot_taslak.csv`.
+  SheetJS ile Excel).
+  **Ekran düzeni (06.12.2026, kullanıcı onaylı taslak):** İnceleme tek ekran, kaydırmasız: Numuneler (KAL/BLK-QC/NUM
+  grupları, "n ⚠"/"n ✓") | Maddeler (sade 5 sütun: durum noktası, RT, oran %, S/N, kons.; ölçüt dışı kırmızı) | pik +
+  altta küçük kalibrasyon eğrisi (seçili numune kırmızı ◆, kalibratör kırmızı halka) ve değerlendirme kutuları
+  (kons., RT, iyon oranı, S/N, alan; sol şerit yeşil/sarı/kırmızı/gri). Diğer her şey sağ üstteki **☰ Diğer** menüsünde
+  (Kalibratör konsantrasyonları, Kalibrasyon eğrileri, Seri özeti, Ayrıntılı sonuç tablosu = eski 19 sütun, Metot,
+  Metot TXT/CSV, Ayarlar, Kullanım); `Esc` ana ekrana döner. Üstte **sarı şerit** (`renderCalWarn`): konsantrasyonu
+  girilmemiş kalibratör, < `cal_min_points` seviye, bekleyen öneri (katsayı / 1/x). Numune tipi/seyreltme/spike:
+  Numuneler kartının altındaki "Seçili numune ayarları". Bu değişiklik yalnız `app.html`; çekirdek aynı. `python build_web.py` → `docs/index.html`, `docs/core.js`, `docs/metot_taslak.csv`.
 - **Kural: Python ve JS çekirdeği birebir aynı sonucu vermeli.** Çekirdekte her değişiklik iki tarafa da yapılır ve
   `python tools/parity_check.py` ile doğrulanır ("SONUÇ: AYNI" olmalı). Testler: `python -m pytest -q tests`.
 - Metot dosyaları (ikisi de sitede hazır gelir, `app.html` içindeki `BUILTIN` listesi):
@@ -90,7 +98,12 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 - Masaüstü sürümünde metot listesi, Kalibrasyon sekmesi, geri kazanım paneli yok (yalnız tarayıcıda).
 
 ## Sıradaki işler (kaldığımız yer)
-0. **Bekleniyor:** kullanıcı LabSolutions ASCII çıktısında kalibrasyon/madde tablosu (Compound Table, Calibration Curve
+0. **06.12.2026:** kullanıcının gönderdiği `0.5 ppb kalb_008.txt` (çıktı 30.11.26) incelendi: bölümler Header, File
+   Information, Sample Information (Sample Type 1:Standard, **Level 2**), Original Files (metot/batch yolu), MS Quantitative
+   Results, MS Chromatogram — **girilen seviye konsantrasyonları yok** (yalnız hesaplanan Conc.). Kullanıcıdan Output Items
+   listesinde Compound Table / Calibration Curve / Method benzeri seçenek araması istendi; yoksa Excel'den yapıştırma.
+   Dosya yükleme bu oturumda sohbete ek olarak çalıştı (`/root/.claude/uploads/...`).
+   **Bekleniyor:** kullanıcı LabSolutions ASCII çıktısında kalibrasyon/madde tablosu (Compound Table, Calibration Curve
    vb.) seçeneğini işaretleyip bir kalibratör TXT'si gönderecek. İçinde seviye başına **girilen** konsantrasyonlar
    varsa: parser'a o bölümü ekle (iki çekirdek), `suggest_conc_factors` yerine doğrudan madde × seviye
    konsantrasyonunu kullan (Kalibrasyon sekmesindeki tablo bundan dolsun). Şu an Conc. (ölçülen) değerden tahmin ediliyor.

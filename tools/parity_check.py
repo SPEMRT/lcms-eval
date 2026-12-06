@@ -1,8 +1,8 @@
 """Python çekirdeği (lcms_eval) ile tarayıcı çekirdeğinin (web/core.js) aynı sonucu verdiğini kontrol eder.
 
 Kullanım:  python tools/parity_check.py [metot.csv] [txt dosyaları...]
-Metot verilmezse methods/opioid_benzo_method_TASLAK.csv kullanılır.
-Dosya verilmezse sample_data/*.txt ve tests/fixture_*.txt kullanılır (depoda yoksa önce yükleyin).
+Metot verilmezse methods/drug_nps_metot_TASLAK.csv kullanılır.
+Dosya verilmezse sample_data/ altındaki tüm *.txt kullanılır (depoda yoksa önce yükleyin).
 Birkaç numune tipi senaryosu ve iki iyon oranı referans modu denenir. Node.js gerekir.
 """
 import json
@@ -18,7 +18,7 @@ from lcms_eval.evaluate import Settings, evaluate_sample, refresh_batch  # noqa:
 from lcms_eval.method import load_method  # noqa: E402
 from lcms_eval.parser import read_labsolutions_txt  # noqa: E402
 
-DEFAULT_METHOD = ROOT / "methods" / "opioid_benzo_method_TASLAK.csv"
+DEFAULT_METHOD = ROOT / "methods" / "drug_nps_metot_TASLAK.csv"
 
 
 def py_dump(method, files, types, refmode, override=False):
@@ -60,8 +60,7 @@ def main():
     args = sys.argv[1:]
     method = Path(args.pop(0)) if args and args[0].lower().endswith(".csv") else DEFAULT_METHOD
     print("Metot:", method.name)
-    files = args or sorted(str(p) for p in (ROOT / "sample_data").glob("*.txt")) + \
-        sorted(str(p) for p in (ROOT / "tests").glob("fixture_*.txt"))
+    files = args or sorted(str(p) for p in (ROOT / "sample_data").rglob("*.txt"))
     if not files:
         print("TXT dosyası yok: sample_data/ klasörüne LabSolutions TXT'leri koyun.")
         return 1

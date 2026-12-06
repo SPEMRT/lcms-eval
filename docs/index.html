@@ -532,7 +532,14 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const old = lsGet("lcmseval.method");                    // önceki sürümün tek metodu
     if (!state.store.list.length && old) { try { const o = JSON.parse(old); state.store.list.push({ name: o.name, text: o.text }); state.store.active = o.name; } catch (e) { /* yok */ } }
     // Sitede hazır gelen metotlar (listede yoksa eklenir; kullanıcının kaydettikleri silinmez)
-    const BUILTIN = ["metot_taslak.csv", "metot_drug_nps_TASLAK.csv"];
+    const BUILTIN = ["metot_drug_nps_TASLAK.csv"];
+    // Kaldırılan hazır metotlar: tarayıcıda kayıtlı kopyası da silinir (Opioid+Benzo taslağı, 06.12.2026)
+    const REMOVED = ["metot_taslak.csv"];
+    if (state.store.list.some((x) => REMOVED.includes(x.name))) {
+      state.store.list = state.store.list.filter((x) => !REMOVED.includes(x.name));
+      if (REMOVED.includes(state.store.active)) state.store.active = null;
+      toast("Eski hazır metot (Opioid + Benzo taslağı) listeden kaldırıldı.");
+    }
     // Hazır metot sitede güncellenirse: kullanıcı değiştirmediyse yeni sürüm alınır, değiştirdiyse onunki korunur.
     for (const [i, name] of BUILTIN.entries()) {
       let text = null;
@@ -1486,7 +1493,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
           opts.map(([v, l]) => `<option value="${v}" ${(a[k] || "") === v ? "selected" : ""}>${l}</option>`).join("") + "</select></td>").join("") +
         MINT.map(([k, , opts]) => `<td><select id="m-${i}-${k}" data-i="${i}" data-k="${k}" aria-label="${esc(a.name)} ${k}">` +
           opts.map(([v, l]) => `<option value="${v}" ${(a[k] === null || a[k] === undefined ? "" : String(a[k])) === v ? "selected" : ""}>${l}</option>`).join("") + "</select></td>").join("") +
-        (hasQ ? `<td><input class="lv" id="m-${i}-excl" data-i="${i}" data-k="excludeCalLevels" placeholder="ör. 0.02 ppb" value="${esc((a.excludeCalLevels || []).join(" | "))}" aria-label="${esc(a.name)} hariç seviyeler"></td>` : "<td></td>") +
+        (hasQ ? `<td><input class="lv" id="m-${i}-excl" data-i="${i}" data-k="excludeCalLevels" placeholder="ör. 0.5 ppb" value="${esc((a.excludeCalLevels || []).join(" | "))}" aria-label="${esc(a.name)} hariç seviyeler"></td>` : "<td></td>") +
         `<td class="n">${ref && ref.value !== null ? ref.value.toFixed(1) + (ref.rsd !== null ? " ± RSD " + ref.rsd.toFixed(0) + "%" : "") + " (" + ref.n + ")" : ""}</td>` +
         `<td>${C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : `<select id="m-${i}-istd" data-i="${i}" data-k="istd" aria-label="${esc(a.name)} iç standart"><option value="">—</option>` + m.analytes.filter(C.isIstd).map((x) => `<option ${x.name === a.istd ? "selected" : ""}>${esc(x.name)}</option>`).join("") + (a.istd && !m.analytes.some((x) => C.isIstd(x) && x.name === a.istd) ? `<option selected>${esc(a.istd)}</option>` : "") + "</select>"}</td><td><input class="wide" id="m-${i}-notes" data-i="${i}" data-k="notes" value="${esc(a.notes)}" aria-label="${esc(a.name)} not"></td></tr>`;
     });
@@ -1663,16 +1670,6 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   renderAll();
   (async () => {
     await loadDefaultMethod();
-    // Örnek: yayımlanan sayfada yanında bir kalibratör dosyası varsa açılışta yükle (gerçek dosyalarınız eklenince kaldırabilirsiniz).
-    try {
-      const res = await fetch("ornek_0.02ppb_kalibrator.txt");
-      if (res.ok && state.method && !state.samples.length) {
-        const file = C.readLabSolutions(await res.text(), "ornek_0.02ppb_kalibrator.txt");
-        file.isExample = true; file.sampleName = "Örnek: " + file.sampleName;
-        state.samples.push(C.evaluateSample(file, state.method, state.settings)); C.refreshBatch(state.samples, state.settings); state.si = 0; renderAll();
-        const fr = state.samples[0].results.find((r) => r.analyte.name === "Fentanyl"); if (fr) selectResult(fr, true);
-      }
-    } catch (e) { /* örnek yok */ }
   })();
 })();
 </script>

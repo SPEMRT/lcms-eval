@@ -6,7 +6,8 @@
 * Baz çizgisi: vadiden vadiye doğrusal (uç değerler sınır etrafındaki n noktanın ortalaması) veya sıfır.
 
 LabSolutions ile birebir karşılaştırma için `LS_COMPAT` (uç değer = sınırdaki tek nokta,
-negatif kırpma yok) kullanılır; 6 mL TIC pik tablosuyla < %0.2 farkla doğrulanmıştır.
+negatif kırpma yok) kullanılır; LabSolutions MS Quantitative Results alanlarıyla aynı sınırlarda ortanca %0.2
+(en fazla %1) farkla doğrulanmıştır.
 """
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-/* Layout: alet çubuğu + sekmeler; İnceleme = numune listesi | kromatogram + sonuç tablosu */
+/* Düzen: tek ekran İnceleme = numuneler | maddeler | pik + (kalibrasyon, değerlendirme); diğer sayfalar ☰ Diğer menüsünde */
 :root {
   --bg: #f3f5f8; --surface: #ffffff; --surface-2: #eef1f5; --fg: #18202c; --muted: #5a6577; --line: #d8dee7;
   --quant: #1f6fb4; --qual: #d9730d; --ls: #7b2cbf; --focus: #1f6fb4;
@@ -56,9 +56,6 @@ canvas#calChart { width: 100%; height: 100%; display: block; }
 @media (max-width: 820px) { .calgrid { grid-template-columns: minmax(0, 1fr); } .cal-list { max-height: 180px; } }
 .method-chip { font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 3px 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .method-chip b { color: var(--warn-fg); font-weight: 500; }
-nav.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; }
-nav.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px; color: var(--muted); }
-nav.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--quant); font-weight: 500; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .review { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
 .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -157,48 +154,141 @@ tr.row[aria-selected="true"] td { background: var(--sel); }
 .warnbox { border: 1px solid var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); border-radius: 6px; padding: 8px 12px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
 .disclaimer { font-size: 12px; color: var(--muted); }
 kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
-@media (max-width: 820px) {
+/* ---------- tek ekran düzeni ---------- */
+body { margin: 0; }
+.wrap { height: 100vh; height: 100dvh; padding-block: 8px; gap: 8px; }
+header.bar { gap: 6px 12px; }
+.brand { font-size: 16px; }
+.actions { align-items: center; }
+section.panel { flex: 1; min-height: 0; overflow: auto; }
+.menu-wrap { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 4px); width: 300px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .16); padding: 6px; z-index: 30; display: flex; flex-direction: column; gap: 1px; }
+.menu button, .menu .mi { display: block; width: 100%; text-align: left; border: none; background: none; padding: 7px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; position: relative; }
+.menu button:hover, .menu .mi:hover, .menu button:focus-visible { background: var(--surface-2); }
+.menu small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+.menu .mi input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.viewbar { display: flex; align-items: center; gap: 12px; }
+.viewbar h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.calwarn { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; border: 1px solid var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); border-radius: 6px; padding: 5px 10px; font-size: 13px; }
+.calwarn span { display: inline-flex; gap: 8px; align-items: center; }
+.calwarn button { padding: 3px 9px; font-size: 12.5px; }
+
+.review { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 370px minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.card-h { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 8px 10px 6px; display: flex; gap: 8px; align-items: baseline; }
+.card-h .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; text-align: right; }
+.card-h .r b.good { color: var(--ok-fg); } .card-h .r b.bad { color: var(--err-fg); }
+.card .scroll { overflow: auto; min-height: 0; flex: 1; }
+.rcol { display: grid; grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; min-height: 0; min-width: 0; }
+.rbottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; min-height: 0; }
+
+.samples { padding: 0 4px 6px; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; min-height: 0; flex: 1; max-height: none; }
+.samples .grp { font-size: 11px; color: var(--muted); font-weight: 600; padding: 6px 6px 2px; }
+.sample { flex-direction: row; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 5px; }
+.sample:hover { background: var(--surface-2); }
+.sample .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; word-break: normal; }
+.sample .ct { font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+.sample .ct.w { color: var(--warn-fg); font-weight: 600; } .sample .ct.e { color: var(--err-fg); font-weight: 600; } .sample .ct.ok { color: var(--ok-fg); }
+.type-chip { min-width: 32px; text-align: center; margin-right: 0; flex: none; }
+.sample-meta { border-top: 1px solid var(--line); padding: 6px 10px 8px; }
+.sample-meta summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.sample-meta[open] summary { margin-bottom: 4px; }
+.sample-meta label { display: block; font-size: 12px; margin-top: 4px; }
+
+.tbl-tools.slim { padding: 0 10px 6px; border-bottom: none; font-size: 12.5px; gap: 4px 12px; }
+table.cmp { font-size: 12.5px; }
+table.cmp th { background: var(--surface); }
+table.cmp td, table.cmp th { padding: 4px 6px; }
+table.cmp td.nm { max-width: 125px; overflow: hidden; text-overflow: ellipsis; }
+table.cmp td:first-child, table.cmp th:first-child { padding-right: 0; }
+@media (max-width: 1500px) { .chart-card .chart-hint { display: none; } .toolrow label.opt { margin-right: auto; } .toolrow label.opt + label.opt { margin-right: 0; } }
+table.cmp td.bad { color: var(--err-fg); font-weight: 600; }
+table.cmp tr.istd td { color: var(--muted); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; }
+.dot.st-ok { background: var(--ok-fg); } .dot.st-warn { background: #e0a100; } .dot.st-err { background: var(--err-fg); }
+.dot.st-appr { background: var(--quant); } .dot.st-abs { background: #aab2bd; }
+
+.chart-card { padding: 8px 12px 8px; gap: 4px; }
+.chart-card .canvas-box { height: auto; flex: 1; min-height: 120px; }
+.canvas-box canvas, .mini-cal canvas { position: absolute; inset: 0; }
+.chart-card .toolrow { gap: 6px; }
+.chart-card .chart-hint { margin-right: auto; }
+.toolrow label.opt { margin-right: 0; font-size: 12px; color: var(--muted); }
+.mini-cal { position: relative; flex: 1; min-height: 0; }
+canvas#miniCal { width: 100%; height: 100%; display: block; }
+.card-h button.link, .pbox button.link { border: none; background: none; padding: 0; color: var(--quant); text-decoration: underline; cursor: pointer; font-size: 12px; }
+
+.params { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 2px 10px 6px; }
+.pbox { border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; padding: 5px 9px; min-width: 0; }
+.pbox .l { font-size: 11.5px; color: var(--muted); }
+.pbox .v { font-family: var(--mono); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbox .d { font-size: 11.5px; color: var(--muted); }
+.pbox.wide { grid-column: span 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.pbox.wide .v { font-size: 22px; }
+.pbox.ok { border-left-color: var(--ok-fg); } .pbox.warn { border-left-color: #e0a100; } .pbox.err { border-left-color: var(--err-fg); } .pbox.na { border-left-color: #aab2bd; }
+.pbox .gauge { margin: 4px 2px 12px; }
+.card .flags { padding: 0 10px 6px; font-size: 12.5px; }
+details.more { padding: 0 10px 10px; }
+details.more summary { cursor: pointer; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+details.more .readout { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 1100px) {
+  .wrap { height: auto; }
   .review { grid-template-columns: minmax(0, 1fr); }
-  .samples { max-height: 180px; }
-  .canvas-box { height: 260px; }
+  .rcol, .rbottom { grid-template-rows: none; grid-template-columns: minmax(0, 1fr); }
+  .samples { max-height: 200px; }
+  .card .scroll { max-height: 300px; }
+  .chart-card .canvas-box { flex: none; height: 280px; }
+  .mini-cal { flex: none; height: 240px; }
+  section.panel { overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
 <div class="wrap">
   <header class="bar">
-    <div class="brand">LCMS Eval <small>LC-MS/MS MRM hızlı değerlendirme</small></div>
+    <div class="brand">LCMS Eval</div>
     <div class="method-pick">
       <label for="methodSelect">Metot</label>
       <select id="methodSelect" aria-label="Etkin metot"></select>
       <span class="method-chip" id="methodChip">yükleniyor…</span>
     </div>
     <div class="actions">
-      <label class="btn" for="methodTxtInput" title="LabSolutions TXT (MS Quantitative Results içeren) dosyasından metot oluştur">Metot TXT'den oluştur<input id="methodTxtInput" type="file" accept=".txt,text/plain"></label>
-      <label class="btn" for="methodInput">Metot CSV yükle<input id="methodInput" type="file" accept=".csv,text/csv"></label>
       <label class="btn step" for="calInput">1 · Kalibratör yükle<input id="calInput" type="file" accept=".txt,text/plain" multiple></label>
       <label class="btn step" for="txtInput">2 · Numune yükle<input id="txtInput" type="file" accept=".txt,text/plain" multiple></label>
-      <button id="exportBtn" class="primary" disabled>Excel'e aktar</button>
+      <button id="exportBtn" disabled>Excel'e aktar</button>
+      <div class="menu-wrap">
+        <button id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="mainMenu">☰ Diğer</button>
+        <div class="menu" id="mainMenu" role="menu" hidden>
+          <button role="menuitem" data-go="calib" data-anchor="calConcSec">Kalibratör konsantrasyonları<small>kalibratör başına ve madde × seviye konsantrasyonlar, öneriler</small></button>
+          <button role="menuitem" data-go="calib" data-anchor="calCurveSec">Kalibrasyon eğrileri<small>tüm maddeler: R², eğim, nokta doğrulukları</small></button>
+          <button role="menuitem" data-go="batch">Seri özeti<small>numune × madde matrisi, iyon oranı referansları, geri kazanım</small></button>
+          <button role="menuitem" data-go="detail">Ayrıntılı sonuç tablosu<small>tüm sütunlar: qual alan, ISTD, alan/ISTD, sapma, uyarılar</small></button>
+          <hr>
+          <button role="menuitem" data-go="method">Metot<small>madde listesi, geçişler, RT, iyon oranı kuralları</small></button>
+          <label role="menuitem" class="mi" for="methodTxtInput">Metot TXT'den oluştur<small>LabSolutions "MS Quantitative Results" içeren TXT</small><input id="methodTxtInput" type="file" accept=".txt,text/plain"></label>
+          <label role="menuitem" class="mi" for="methodInput">Metot CSV yükle<input id="methodInput" type="file" accept=".csv,text/csv"></label>
+          <hr>
+          <button role="menuitem" data-go="settings">Ayarlar</button>
+          <button role="menuitem" data-go="help">Kullanım</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <div id="fileWarn" class="warnbox" hidden></div>
+  <div id="calWarn" class="calwarn" hidden></div>
+  <div class="viewbar" id="viewBar" hidden><button id="backReview">← İnceleme ekranı <kbd>Esc</kbd></button><h2 id="viewTitle"></h2></div>
 
-  <nav class="tabs" role="tablist">
-    <button role="tab" id="tab-review" aria-selected="true" data-tab="review">İnceleme</button>
-    <button role="tab" id="tab-calib" aria-selected="false" data-tab="calib">Kalibrasyon</button>
-    <button role="tab" id="tab-batch" aria-selected="false" data-tab="batch">Seri özeti</button>
-    <button role="tab" id="tab-method" aria-selected="false" data-tab="method">Metot</button>
-    <button role="tab" id="tab-settings" aria-selected="false" data-tab="settings">Ayarlar</button>
-    <button role="tab" id="tab-help" aria-selected="false" data-tab="help">Kullanım</button>
-  </nav>
-
-  <!-- İnceleme -->
+  <!-- İnceleme (tek ekran) -->
   <section id="view-review" class="review">
-    <aside class="side">
-      <div class="panel samples" id="sampleList" aria-label="Numuneler"></div>
-      <div class="panel sample-meta" id="sampleMeta" hidden>
-        <span class="side-h">Seçili numune</span>
+    <div class="card" aria-label="Numuneler">
+      <div class="card-h">Numuneler <span class="r" id="smpCount"></span></div>
+      <div class="samples" id="sampleList"></div>
+      <details class="sample-meta" id="sampleMeta" hidden>
+        <summary>Seçili numune ayarları</summary>
         <label for="sampleType">Numune tipi</label>
         <select id="sampleType"></select>
         <div id="calConcBox"><label for="calConcInput">Konsantrasyon <span class="unitLbl"></span></label>
@@ -207,43 +297,65 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         <input id="spikeConcInput" type="number" step="any" min="0" placeholder="ör. 0.5"></div>
         <div id="dilBox"><label for="dilutionInput">Seyreltme faktörü</label>
         <input id="dilutionInput" type="number" step="any" min="0" value="1"></div>
-        <p class="note">Kalibratörler eğriyi ve iyon oranı referansını belirler; konsantrasyonlar Kalibrasyon sekmesinden de girilebilir.</p>
+      </details>
+    </div>
+
+    <div class="card" aria-label="Maddeler">
+      <div class="card-h">Maddeler <span class="r" id="tblCount"></span></div>
+      <div class="tbl-tools slim">
+        <label><input type="checkbox" id="onlyReview"> Yalnız kontrol gerekenler</label>
+        <label><input type="checkbox" id="showIstd"> İç standartları göster</label>
       </div>
-    </aside>
-    <div class="main">
-      <div class="panel chart-card">
+      <div class="scroll"><table id="cmpTable" class="cmp"></table></div>
+    </div>
+
+    <div class="rcol">
+      <div class="card chart-card">
         <div class="chart-head">
           <h2 id="chartTitle">Numune yükleyin</h2>
           <span class="sub" id="chartSub"></span>
         </div>
         <div class="legend" id="legend"></div>
         <div class="canvas-box"><canvas id="chart" aria-label="Kromatogram"></canvas></div>
-        <div class="chart-hint">Yalnız ana iyon (mavi) integre edilir; sınırları mavi çizgileri sürükleyerek değiştirin. İkincil iyon (turuncu) doğrulama içindir, alanı aynı pencerede otomatik ölçülür · tekerlek: yakınlaştır · çift tık: görünümü sıfırla</div>
         <div class="toolrow">
-          <label><input type="checkbox" id="scaleQual"> Qual'ı quant yüksekliğine ölçekle (yalnız görsel)</label>
-          <label><input type="checkbox" id="showBand"> Beklenen qual aralığını göster</label>
-          <button id="btnAuto">Otomatik entegre et</button>
+          <span class="chart-hint" title="Yalnız ana iyon (mavi) integre edilir. İkincil iyon (turuncu) doğrulama içindir, alanı aynı pencerede otomatik ölçülür.">Mavi sınır çizgilerini sürükleyin · tekerlek: yakınlaştır · çift tık: sıfırla</span>
+          <label class="opt"><input type="checkbox" id="scaleQual"> Qual'ı ölçekle</label>
+          <label class="opt"><input type="checkbox" id="showBand"> Beklenen qual aralığı</label>
+          <button id="btnAuto">Otomatik</button>
           <button id="btnAbsent">Pik yok</button>
           <button id="btnApprove" class="primary">Onayla ve sonraki <kbd>Enter</kbd></button>
         </div>
-        <div class="readout" id="readout"></div>
-        <div class="flags" id="flagList"></div>
       </div>
-      <div class="panel">
-        <div class="tbl-tools">
-          <label><input type="checkbox" id="onlyReview"> Yalnız kontrol gerekenler</label>
-          <label><input type="checkbox" id="hideIstd"> İç standartları gizle</label>
-          <label><input type="checkbox" id="groupIstd"> İç standarda göre grupla</label>
-          <span class="cnt" id="tblCount"></span>
+      <div class="rbottom">
+        <div class="card" aria-label="Kalibrasyon">
+          <div class="card-h">Kalibrasyon <span class="r" id="miniCalInfo"></span></div>
+          <div class="mini-cal"><canvas id="miniCal" aria-label="Seçili maddenin kalibrasyon eğrisi"></canvas></div>
         </div>
-        <div class="tbl-wrap"><table id="resTable"></table></div>
+        <div class="card" aria-label="Değerlendirme">
+          <div class="card-h">Değerlendirme <span class="r" id="evalStatus"></span></div>
+          <div class="scroll">
+            <div class="params" id="params"></div>
+            <div class="flags" id="flagList"></div>
+            <details class="more"><summary>Ayrıntılar (quant/qual pik, iç standart, LabSolutions)</summary><div class="readout" id="readout"></div></details>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
+  <!-- Ayrıntılı sonuç tablosu -->
+  <section id="view-detail" class="panel" hidden>
+    <div class="tbl-tools">
+      <label><input type="checkbox" id="groupIstd"> İç standarda göre grupla</label>
+      <span class="note">Seçili numune; filtreler ana ekrandakiyle aynı. Satıra tıklayınca pik ana ekranda seçilir.</span>
+      <span class="cnt" id="detailCount"></span>
+    </div>
+    <div class="tbl-wrap" style="max-height:none"><table id="resTable"></table></div>
+  </section>
+
   <!-- Kalibrasyon -->
   <section id="view-calib" class="panel" hidden>
-    <div class="pad">
+    <div class="pad" id="calConcSec">
       <p>Kalibratör TXT'lerini <b>1 · Kalibratör yükle</b> ile ekleyin ve her birinin konsantrasyonunu girin (dosya adından tahmin edilir, düzeltebilirsiniz).
         Yanıt = analit alanı / iç standart alanı. Her madde için eğri kurulur, numunelerin konsantrasyonu bu eğriden hesaplanır.</p>
       <div class="toolrow"><label for="concUnit">Birim <input id="concUnit" class="unit-in" placeholder="ör. ppb"></label>
@@ -258,7 +370,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <div class="toolrow" style="margin:6px 0"><button id="concGridReset">Varsayılana döndür</button><span class="note" id="concGridNote"></span></div>
       <div class="tbl-wrap" style="max-height: 50vh"><table id="concGrid"></table></div>
     </details>
-    <div class="calgrid">
+    <div class="calgrid" id="calCurveSec">
       <div><span class="side-h">Madde</span><div class="cal-list" id="calAnalytes"></div></div>
       <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
         <div class="chart-head"><h2 id="calTitle">Kalibrasyon eğrisi</h2><span class="sub" id="calSub"></span></div>
@@ -318,12 +430,12 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     <div class="pad">
       <p><b>1.</b> LabSolutions'ta <i>File Conversion → Convert LabSolutions Data File to ASCII File → Output Items</i> altında
         <b>MS Chromatogram (MC)</b> işaretli olarak TXT oluşturun. <b>MS Quantitative Results</b> de işaretlenirse LabSolutions sınırları mor kesikli çizgiyle gösterilir ve alan farkı kontrol edilir.</p>
-      <p><b>2.</b> Üstten metodu seçin (ya da <i>Metot TXT'den oluştur</i> ile LabSolutions'ın "MS Quantitative Results" içeren TXT'sinden oluşturun). Sonra <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyip Kalibrasyon sekmesinde konsantrasyonlarını kontrol edin (dosya adından okunur). Kalibrasyon sekmesindeki <i>Öneriler</i> kutusu, LabSolutions sonuçlarına göre konsantrasyonu farklı olan maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir; uygulanan katsayı metoda kaydedilir. Bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
-      <p><b>3.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin. Kalibrasyon sekmesinde her kalibratör noktasının yanındaki <i>Piki göster</i> o pike götürür; düzelttikten sonra <i>Eğriyi göster</i> ile eğriye dönersiniz, eğri hemen yeniden hesaplanır.</p>
-      <p><b>4.</b> <kbd>↑</kbd> <kbd>↓</kbd> analitler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer. Yeşil = uygun, sarı = kontrol et, kırmızı = pik bulunamadı, mavi = onaylandı, gri = pik yok.</p>
+      <p><b>2.</b> Üstten metodu seçin (yeni metot için <i>☰ Diğer → Metot TXT'den oluştur</i>). <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyin; konsantrasyonlar dosya adından okunur ve <i>☰ Diğer → Kalibratör konsantrasyonları</i> sayfası açılır. Orada kontrol edin, gerekirse düzeltin; bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. <i>Öneriler</i> kutusu LabSolutions sonuçlarına göre farklı konsantrasyonlu maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir. Konsantrasyonu eksik kalibratör ya da bekleyen öneri varsa üstte <b>sarı şerit</b> çıkar; tıklayınca ilgili sayfaya gider. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. Sonra <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
+      <p><b>3. Ana ekran</b> dört bölümdür: <b>Numuneler</b> (kalibratör / blank-QC / numune grupları; sağdaki "3 ⚠" kontrol bekleyen madde sayısı, "5 ✓" bulunan madde sayısı), <b>Maddeler</b> (durum noktası, RT, iyon oranı, S/N, konsantrasyon; ölçütü geçmeyen değer kırmızı), <b>pik</b> ve altta <b>kalibrasyon</b> ile <b>değerlendirme</b>. Kalibrasyon grafiğinde kırmızı nokta seçili numunenin eğri üzerindeki yeridir. Değerlendirme kutularının sol şeridi yeşil = uygun, sarı = dikkat, kırmızı = ölçüt dışı, gri = hesaplanamadı. Numune tipi, seyreltme ve spike konsantrasyonu Numuneler bölümünün altındaki <i>Seçili numune ayarları</i>ndadır. Tüm sütunlar <i>☰ Diğer → Ayrıntılı sonuç tablosu</i>ndadır.</p>
+      <p><b>4.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin. Kalibrasyon sayfasında her noktanın yanındaki <i>Piki göster</i> o pike götürür; ana ekrandaki küçük eğri hemen güncellenir. <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer, <kbd>Esc</kbd> diğer sayfalardan ana ekrana döner.</p>
       <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
-      <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi soldaki panelden değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
-      <p><b>Geri kazanım:</b> Spike'lı matriksi <b>QC / Spike</b> yapın ve soldaki panelde eklenen konsantrasyonu girin. Geri kazanım = (bulunan − blank matriks ortalaması) / eklenen × 100; kabul aralığı Ayarlar'dan (%70–120). İyon oranı referansı Ayarlar'dan (tümü) veya Metot sekmesinden (madde bazında) "spike'lı matriks ortalaması" yapılabilir.</p>
+      <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi "Seçili numune ayarları"ndan değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
+      <p><b>Geri kazanım:</b> Spike'lı matriksi <b>QC / Spike</b> yapın ve "Seçili numune ayarları"nda eklenen konsantrasyonu girin. Geri kazanım = (bulunan − blank matriks ortalaması) / eklenen × 100; kabul aralığı Ayarlar'dan (%70–120). İyon oranı referansı Ayarlar'dan (tümü) veya Metot sayfasından (madde bazında) "spike'lı matriks ortalaması" yapılabilir.</p>
       <p><b>Matriks:</b> MeOH kalibratörleri referansı belirler. Spike'lı matriks numunelerini <b>QC / Spike</b>, analitsiz matriksi <b>Blank</b> olarak işaretleyin. Seri özeti → Matriks kontrolü, her analit için spike oranının kalibratör referansına uyup uymadığını ve blank'ta sinyal olup olmadığını gösterir. Spike'ta da FAIL olan analitlerde numune FAIL'lerine "matriks etkisi olabilir" notu eklenir. Pik, kendi yüksekliğinden yüksek bir arka planın üstündeyse "yüksek arka plan" uyarısı çıkar.</p>
       <p class="disclaimer">Uyarılar yalnızca analist incelemesini yönlendirir; valide metot veya laboratuvar kararının yerine geçmez. Metot dosyası TASLAK ise geçişler ve beklenen değerler doğrulanmalıdır.</p>
     </div>
@@ -351,7 +463,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   const devTxt = (r) => { const j = r.ion; return j && j.deviation !== null ? (j.deviation >= 0 ? "+" : "") + j.deviation.toFixed(1) : ""; };
   const needsReview = (r) => ["Kontrol et", "Pik bulunamadı"].includes(C.status(r));
 
-  const state = { method: null, settings: Object.assign({}, C.DEFAULT_SETTINGS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: false, groupIstd: false, view: null, drag: null };
+  const state = { method: null, settings: Object.assign({}, C.DEFAULT_SETTINGS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: true, groupIstd: false, view: null, drag: null };
 
   // ------------------------------------------------------------- yardımcı
   let toastT;
@@ -462,7 +574,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     showWarn(problems.length ? "Dosya uyarıları:\n" + problems.join("\n\n") : "");
     if (state.si < 0 && state.samples.length) state.si = 0;
     renderAll();
-    if (mode === "cal") { state.suggestDismissed = false; showTab("calib"); toast((files.length - unknownAsSample.length) + " kalibratör eklendi — konsantrasyonları kontrol edin"); }
+    if (mode === "cal") { state.suggestDismissed = false; showTab("calib", "calConcSec"); toast((files.length - unknownAsSample.length) + " kalibratör eklendi — konsantrasyonları kontrol edin"); }
     else toast(files.length + " dosya işlendi");
   }
   async function readText(f) {
@@ -485,7 +597,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       }
       const warn = m.warnings.slice();
       addMethod(m.name, C.methodToCsv(m));
-      showWarn("Metot oluşturuldu: " + m.name + " (" + m.analytes.length + " madde). Metot sekmesinden kontrol edin.\n" + warn.join("\n"));
+      showWarn("Metot oluşturuldu: " + m.name + " (" + m.analytes.length + " madde). ☰ Diğer → Metot sayfasından kontrol edin.\n" + warn.join("\n"));
       showTab("method");
     } catch (err) { showWarn("Metot TXT okunamadı: " + err.message); }
   });
@@ -510,15 +622,24 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   });
 
   // ---------------------------------------------------------------- sekmeler
-  document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
-  function showTab(name) {
-    document.querySelectorAll("nav.tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-    ["review", "calib", "batch", "method", "settings", "help"].forEach((v) => ($("view-" + v).hidden = v !== name));
+  const VIEW_TITLES = { calib: "Kalibrasyon: konsantrasyonlar ve eğriler", batch: "Seri özeti", detail: "Ayrıntılı sonuç tablosu", method: "Metot", settings: "Ayarlar", help: "Kullanım" };
+  function showTab(name, anchor) {
+    ["review", "detail", "calib", "batch", "method", "settings", "help"].forEach((v) => ($("view-" + v).hidden = v !== name));
+    $("viewBar").hidden = name === "review"; $("viewTitle").textContent = VIEW_TITLES[name] || "";
+    closeMenu();
     if (name === "calib") renderCalib();
     if (name === "batch") { renderMatrix(); renderRefs(); }
     if (name === "method") renderMethod();
-    if (name === "review") drawChart();
+    if (name === "detail") renderTable();
+    if (name === "review") { drawChart(); drawMiniCal(); }
+    if (anchor && $(anchor)) { if (anchor === "calConcSec") $("concGridBox").open = true; $(anchor).scrollIntoView({ block: "start" }); }
+    else $("view-" + name).scrollTop = 0;
   }
+  function closeMenu() { $("mainMenu").hidden = true; $("menuBtn").setAttribute("aria-expanded", "false"); }
+  $("menuBtn").addEventListener("click", (e) => { e.stopPropagation(); const m = $("mainMenu"); m.hidden = !m.hidden; $("menuBtn").setAttribute("aria-expanded", String(!m.hidden)); });
+  $("mainMenu").addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("[data-go]"); if (b) showTab(b.dataset.go, b.dataset.anchor); else if (e.target.closest("label.mi")) setTimeout(closeMenu, 0); });
+  document.addEventListener("click", closeMenu);
+  $("backReview").addEventListener("click", () => showTab("review"));
 
   // ------------------------------------------------------------ render
   const curSample = () => state.samples[state.si] || null;
@@ -536,7 +657,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 
   function renderAll() {
     $("exportBtn").disabled = !state.samples.length;
-    renderSamples(); renderTable(); renderMatrix(); renderRefs();
+    renderSamples(); renderTable(); renderMatrix(); renderRefs(); renderCalWarn();
     if (!$("view-method").hidden) renderMethod();
     if (!$("view-calib").hidden) renderCalib();
   }
@@ -563,7 +684,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   }
   function batchChanged() {
     syncConcOverrides();
-    C.refreshBatch(state.samples, state.settings); renderSamples(); renderTable(); renderMatrix(); renderRefs();
+    C.refreshBatch(state.samples, state.settings); renderSamples(); renderTable(); renderMatrix(); renderRefs(); renderCalWarn();
     if (!$("view-method").hidden) renderMethod();
     if (!$("view-calib").hidden) renderCalib();
   }
@@ -580,24 +701,34 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   $("calConcInput").addEventListener("change", sampleMetaChanged);
   $("dilutionInput").addEventListener("change", sampleMetaChanged);
   $("spikeConcInput").addEventListener("change", sampleMetaChanged);
+  const TYPE_SHORT = { cal: "KAL", qc: "QC", sample: "NUM", blank: "BLK", zero: "SIF" };
   function renderSamples() {
     renderSampleMeta();
     const box = $("sampleList");
-    box.innerHTML = "<h3>Numuneler</h3>";
-    if (!state.samples.length) {
-      box.insertAdjacentHTML("beforeend", '<div class="empty" style="padding:16px 8px">TXT dosyalarını yükleyin veya buraya sürükleyin.</div>');
-      return;
+    $("smpCount").textContent = state.samples.length ? state.samples.length + " dosya" : "";
+    if (!state.samples.length) { box.innerHTML = '<div class="empty" style="padding:16px 8px">Önce <b>1 · Kalibratör yükle</b>, sonra <b>2 · Numune yükle</b>. Dosyaları buraya sürükleyebilirsiniz.</div>'; return; }
+    box.innerHTML = "";
+    const groups = [["Kalibratörler", ["cal", "zero"]], ["Blank / QC", ["blank", "qc"]], ["Numuneler", ["sample"]]];
+    for (const [title, types] of groups) {
+      const idx = state.samples.map((sr, i) => i).filter((i) => types.includes(state.samples[i].sampleType));
+      if (types.includes("cal")) idx.sort((p, q) => (state.samples[p].calConc ?? Infinity) - (state.samples[q].calConc ?? Infinity) || p - q);
+      if (!idx.length) continue;
+      box.insertAdjacentHTML("beforeend", `<div class="grp">${title}</div>`);
+      for (const i of idx) {
+        const sr = state.samples[i], tg = sr.results.filter((r) => !C.isIstd(r.analyte));
+        const w = tg.filter(needsReview).length, found = tg.filter((r) => r.quant && !r.markedAbsent && C.status(r) !== "Pik bulunamadı").length;
+        const noConc = sr.sampleType === "cal" && (sr.calConc === null || sr.calConc === undefined);
+        const ct = noConc ? '<span class="ct e" title="Konsantrasyon girilmedi">kons. yok</span>'
+          : w ? `<span class="ct w" title="${w} madde kontrol bekliyor">${w} ⚠</span>` : `<span class="ct ok" title="${found} madde bulundu, kontrol bekleyen yok">${found} ✓</span>`;
+        const b = document.createElement("button");
+        b.className = "sample"; b.setAttribute("aria-current", String(i === state.si));
+        b.title = `${sr.file.sampleName} · ${C.SAMPLE_TYPES[sr.sampleType] || sr.sampleType}${sr.sampleType === "cal" && sr.calLevel ? " " + sr.calLevel : ""} · ${tg.length} analit, ${w} kontrol · ${sr.file.fileName}`;
+        b.innerHTML = `<span class="type-chip type-${sr.sampleType}">${TYPE_SHORT[sr.sampleType] || "?"}</span><span class="nm">${esc(sr.file.sampleName)}${sr.sampleType === "cal" && sr.calLevel && !String(sr.file.sampleName).includes(String(sr.calConc)) ? " · " + esc(sr.calLevel) : ""}</span>${ct}`;
+        b.addEventListener("click", () => { state.si = i; renderSamples(); renderTable(); });
+        box.appendChild(b);
+      }
     }
-    state.samples.forEach((sr, i) => {
-      const tg = sr.results.filter((r) => !C.isIstd(r.analyte));
-      const w = tg.filter((r) => C.status(r) === "Kontrol et").length, e = tg.filter((r) => C.status(r) === "Pik bulunamadı").length;
-      const b = document.createElement("button");
-      b.className = "sample"; b.setAttribute("aria-current", String(i === state.si));
-      b.innerHTML = `<span class="nm"><span class="type-chip type-${sr.sampleType}">${esc(C.SAMPLE_TYPES[sr.sampleType] || sr.sampleType)}${sr.sampleType === "cal" && sr.calLevel ? " " + esc(sr.calLevel) : ""}</span>${esc(sr.file.sampleName)}</span><span class="ct">${tg.length} analit` +
-        (w ? ` · <span class="w">${w} kontrol</span>` : "") + (e ? ` · <span class="e">${e} pik yok</span>` : "") + (sr.file.isExample ? " · örnek" : "") + "</span>";
-      b.addEventListener("click", () => { state.si = i; renderSamples(); renderTable(); });
-      box.appendChild(b);
-    });
+    const cur = box.querySelector('.sample[aria-current="true"]'); if (cur) cur.scrollIntoView({ block: "nearest" });
   }
 
   const COLS = [["Analit"], ["Tip"], ["Bekl. RT", "n"], ["RT", "n"], ["ΔRT", "n"], ["Quant alan", "n"], ["Qual alan", "n"], ["İyon oranı %", "n"],
@@ -612,33 +743,59 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       abs || r.conc === null ? "" : fmtConc(r.conc) + (r.calAccuracy !== null ? ` <span class="tol">(%${Math.round(r.calAccuracy)})</span>` : ""), C.isManual(r) ? "M" : "", `<span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>`,
       esc(r.flags.filter((f) => f.level !== "bilgi").map((f) => f.message).join(" · "))];
   }
+  // ana ekrandaki sade madde tablosu
+  const CCOLS = [[""], ["Madde"], ["RT", "n"], ["Oran %", "n"], ["S/N", "n"], ["Kons.", "n"]];
+  function compactCells(r) {
+    const a = r.analyte, abs = r.markedAbsent, q = abs ? null : r.quant, st = C.status(r);
+    const tol = a.rtTol !== null ? a.rtTol : state.settings.default_rt_tol_min;
+    const rtBad = q && a.expectedRt !== null && Math.abs(q.rt - a.expectedRt) > tol;
+    const d = C.ionDecision(r), rr = abs ? null : C.ratio(r);
+    const snBad = q && q.sn !== null && q.sn < state.settings.min_sn_quant;
+    return [`<span class="dot ${STATUS_CLASS[st]}" title="${esc(st)}"></span>`, esc(a.name),
+      [fmt(q && q.rt, 2), rtBad ? "bad" : ""], [rr === null ? "" : rr.toFixed(rr < 10 ? 1 : 0), d === "FAIL" ? "bad" : ""], [q && q.sn !== null ? fmt(q.sn, 0) : "", snBad ? "bad" : ""],
+      C.isIstd(a) ? '<span class="istd-tag">ISTD</span>' : abs || r.conc === null ? "" : fmtConc(r.conc)];
+  }
+  const TABLES = [["cmpTable", CCOLS, compactCells], ["resTable", COLS, rowCells]];
+  function rowHtml(cols, cells, r, i, full) {
+    return `<tr class="row${C.isIstd(r.analyte) ? " istd" : ""}" data-i="${i}" aria-selected="${r === state.cur}">` + cells(r).map((v, j) => {
+      const [txt, extra] = Array.isArray(v) ? v : [v, ""];
+      return `<td class="${cols[j][1] || ""}${j === 1 && !full ? " nm" : ""}${full && j === cols.length - 1 ? " fl" : ""} ${extra}"${j === 1 && !full ? ` title="${esc(r.analyte.name)}"` : ""}>${txt}</td>`;
+    }).join("") + "</tr>";
+  }
   function renderTable() {
-    const t = $("resTable"), rs = visibleResults();
-    if (!state.samples.length) { t.innerHTML = ""; $("tblCount").textContent = ""; state.cur = null; drawChart(); return; }
-    if (!rs.includes(state.cur)) state.cur = rs[0] || null;
-    let h = "<thead><tr>" + COLS.map(([c, k]) => `<th class="${k || ""}">${c}</th>`).join("") + "</tr></thead><tbody>";
-    rs.forEach((r, i) => {
-      h += `<tr class="row" data-i="${i}" aria-selected="${r === state.cur}">` + rowCells(r).map((v, j) =>
-        `<td class="${COLS[j][1] || ""}${j === COLS.length - 1 ? " fl" : ""}">${v}</td>`).join("") + "</tr>";
+    const rs = visibleResults();
+    if (!state.samples.length) { TABLES.forEach(([id]) => ($(id).innerHTML = "")); $("tblCount").textContent = ""; $("detailCount").textContent = ""; state.cur = null; drawChart(); return; }
+    if (!rs.includes(state.cur)) state.cur = rs.find((r) => !C.isIstd(r.analyte) && r.quant && !r.markedAbsent && C.status(r) !== "Pik bulunamadı") || rs[0] || null;
+    TABLES.forEach(([id, cols, cells]) => {
+      if (id === "resTable" && $("view-detail").hidden) { $(id).innerHTML = ""; return; }
+      const t = $(id), full = id === "resTable";
+      t.innerHTML = "<thead><tr>" + cols.map(([c, k]) => `<th class="${k || ""}">${c}</th>`).join("") + "</tr></thead><tbody>" + rs.map((r, i) => rowHtml(cols, cells, r, i, full)).join("") + "</tbody>";
+      t.querySelectorAll("tr.row").forEach((tr) => tr.addEventListener("click", () => { selectResult(rs[+tr.dataset.i]); if (full) showTab("review"); }));
     });
-    t.innerHTML = h + "</tbody>";
-    const all = curSample().results, nrev = all.filter(needsReview).length;
-    $("tblCount").textContent = `${all.length} analit · ${nrev} kontrol gerekli`;
-    t.querySelectorAll("tr.row").forEach((tr) => tr.addEventListener("click", () => selectResult(rs[+tr.dataset.i])));
+    const all = curSample().results.filter((r) => !C.isIstd(r.analyte)), nrev = all.filter(needsReview).length;
+    const nfound = all.filter((r) => r.quant && !r.markedAbsent && C.status(r) !== "Pik bulunamadı").length;
+    $("tblCount").textContent = `${nfound} bulundu · ${nrev} kontrol`;
+    $("detailCount").textContent = `${curSample().file.sampleName} · ${all.length} analit · ${nrev} kontrol gerekli`;
+    const sel = $("cmpTable").querySelector('tr.row[aria-selected="true"]'); if (sel) sel.scrollIntoView({ block: "nearest" });
     drawChart(true);
   }
   function refreshCurrentRow() {
     const rs = visibleResults(), i = rs.indexOf(state.cur);
-    const tr = $("resTable").querySelector(`tr.row[data-i="${i}"]`);
-    if (tr) rowCells(state.cur).forEach((v, j) => { tr.children[j].innerHTML = v; });
+    TABLES.forEach(([id, cols, cells]) => {
+      const tr = $(id).querySelector(`tr.row[data-i="${i}"]`);
+      if (tr) tr.outerHTML = rowHtml(cols, cells, state.cur, i, id === "resTable");
+      const nt = $(id).querySelector(`tr.row[data-i="${i}"]`);
+      if (nt) nt.addEventListener("click", () => { selectResult(rs[i]); if (id === "resTable") showTab("review"); });
+    });
     renderSamples();
   }
   function selectResult(r, scroll) {
     state.cur = r;
-    $("resTable").querySelectorAll("tr.row").forEach((tr) => {
-      const sel = visibleResults()[+tr.dataset.i] === r; tr.setAttribute("aria-selected", String(sel));
+    const rs = visibleResults();
+    TABLES.forEach(([id]) => $(id).querySelectorAll("tr.row").forEach((tr) => {
+      const sel = rs[+tr.dataset.i] === r; tr.setAttribute("aria-selected", String(sel));
       if (sel && scroll) tr.scrollIntoView({ block: "nearest" });
-    });
+    }));
     drawChart(true);
   }
 
@@ -664,16 +821,17 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const r = state.cur, sr = curSample();
+    drawMiniCal();
     const fg = css("--fg"), muted = css("--muted"), line = css("--line"), cq = css("--quant"), cl = css("--qual"), cls = css("--ls");
     ctx.font = "12px " + css("--sans");
     if (!r) {
       $("chartTitle").textContent = state.samples.length ? "Analit seçin" : "Numune yükleyin";
       $("chartSub").textContent = state.samples.length ? "" : "TXT dosyalarını yükleyin veya sayfaya sürükleyin.";
-      $("legend").innerHTML = ""; $("readout").innerHTML = ""; $("flagList").innerHTML = "";
+      $("legend").innerHTML = ""; $("readout").innerHTML = ""; $("flagList").innerHTML = ""; $("params").innerHTML = ""; $("evalStatus").innerHTML = "";
       return;
     }
     $("chartTitle").textContent = r.analyte.name;
-    $("chartSub").textContent = sr.file.sampleName;
+    $("chartSub").textContent = sr.file.sampleName + (r.analyte.expectedRt !== null ? ` · beklenen RT ${r.analyte.expectedRt.toFixed(3)} dk` : "") + (C.isIstd(r.analyte) ? " · iç standart" : r.analyte.istd ? " · ISTD: " + r.analyte.istd : "");
     if (!r.quantTrace) {
       $("legend").innerHTML = ""; renderInfo();
       ctx.fillStyle = muted; ctx.fillText("Quant geçişi bu dosyada yok.", 20, 30); return;
@@ -806,7 +964,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       const sr = curSample(), c = r.curve;
       const sub = sr.sampleType === "cal"
         ? `kalibratör: ${fmtConc(sr.calConc * C.concFactor(a))}${unitTxt()}${C.concFactor(a) !== 1 ? " (girilen × " + C.concFactor(a) + ")" : ""} · geri hesap doğruluğu ${r.calAccuracy !== null ? "%" + r.calAccuracy.toFixed(0) : "—"}${r.calExcluded ? " · eğriden çıkarıldı" : ""}`
-        : sr.sampleType === "qc" ? `eklenen: ${sr.spikeConc ? fmtConc(sr.spikeConc * C.concFactor(a)) + unitTxt() : "girilmedi (sol panel)"} · geri kazanım ${r.recovery !== null ? "%" + r.recovery.toFixed(0) + " (kabul %" + state.settings.recovery_min_pct + "–" + state.settings.recovery_max_pct + ")" : "—"}`
+        : sr.sampleType === "qc" ? `eklenen: ${sr.spikeConc ? fmtConc(sr.spikeConc * C.concFactor(a)) + unitTxt() : "girilmedi (Seçili numune ayarları)"} · geri kazanım ${r.recovery !== null ? "%" + r.recovery.toFixed(0) + " (kabul %" + state.settings.recovery_min_pct + "–" + state.settings.recovery_max_pct + ")" : "—"}`
         : `eğri: ${c ? c.n + " nokta, R² " + (c.r2 !== null ? c.r2.toFixed(4) : "—") + ", aralık " + fmtConc(c.xmin) + "–" + fmtConc(c.xmax) : "yok"}${(sr.dilution || 1) !== 1 ? " · seyreltme ×" + sr.dilution : ""}`;
       h += `<div class="ro" style="border-left:3px solid var(--ok-fg)"><span class="t">Konsantrasyon</span><span class="big">${r.conc === null || r.markedAbsent ? "—" : fmtConc(r.conc) + unitTxt()}</span><span class="v">${esc(sub)}</span><button class="link" id="jumpCal">Eğriyi göster</button></div>`;
     }
@@ -816,13 +974,142 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         `<span class="big">${esc(ls.Area || "—")}</span><span class="v">${esc(ls.Mode || "")}${r.lsSameBoundsArea !== undefined ? " · aynı sınırlarla bu program: " + fmtInt(r.lsSameBoundsArea) : ""}</span></div>`;
     }
     $("readout").innerHTML = h;
+    renderParams(r);
     const jc = $("jumpCal"); if (jc) jc.onclick = () => { state.calAnalyte = r.analyte.name; showTab("calib"); };
-    const j = $("jumpIstd"); if (j) j.onclick = () => { const ir = r.istdResult; if (!visibleResults().includes(ir)) { state.hideIstd = false; $("hideIstd").checked = false; state.onlyReview = false; $("onlyReview").checked = false; state.cur = ir; renderTable(); } selectResult(ir, true); };
+    const j = $("jumpIstd"); if (j) j.onclick = () => { const ir = r.istdResult; if (!visibleResults().includes(ir)) { state.hideIstd = false; $("showIstd").checked = true; state.onlyReview = false; $("onlyReview").checked = false; state.cur = ir; renderTable(); } selectResult(ir, true); };
     const st = C.status(r);
-    $("flagList").innerHTML = `<div><span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>${C.isManual(r) ? ' <span class="pill st-abs">manuel</span>' : ""}</div>` +
-      r.flags.map((f) => `<div class="flag-${f.level}">• ${esc(f.message)}</div>`).join("") +
+    $("evalStatus").innerHTML = `<span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>${C.isManual(r) ? ' <span class="pill st-abs">manuel</span>' : ""}`;
+    $("flagList").innerHTML = r.flags.map((f) => `<div class="flag-${f.level}">• ${esc(f.message)}</div>`).join("") +
       (a.notes ? `<div class="note">Metot notu: ${esc(a.notes)}</div>` : "");
   }
+
+  // Değerlendirme kutuları: analistin karar için baktığı parametreler
+  function renderParams(r) {
+    const a = r.analyte, sr = curSample(), abs = r.markedAbsent, q = abs ? null : r.quant, s = state.settings;
+    const box = (cls, label, val, det, wide, extra = "") => `<div class="pbox ${cls}${wide ? " wide" : ""}"><div class="l">${label}</div><div class="v">${val}</div><div class="d">${det}</div>${extra}</div>`;
+    let h = "";
+    if (!C.isIstd(a)) {
+      const c = r.curve, dil = sr.dilution || 1;
+      let cls = "na", det = q ? "kalibrasyon eğrisi yok" : "pik yok";
+      if (r.conc !== null && !abs) {
+        cls = "ok";
+        if (sr.sampleType === "cal") {
+          const lim = c ? C.CAL.accuracyLimit(sr.calConc * C.concFactor(a), c.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct) : null;
+          det = `kalibratör ${fmtConc(sr.calConc * C.concFactor(a))}${unitTxt()} · doğruluk ${r.calAccuracy !== null ? "%" + r.calAccuracy.toFixed(0) : "—"}${lim !== null ? " (±" + lim + ")" : ""}${r.calExcluded ? " · eğriden çıkarıldı" : ""}`;
+          if (r.calAccuracy !== null && lim !== null && Math.abs(r.calAccuracy - 100) > lim) cls = "warn";
+        } else if (sr.sampleType === "qc") {
+          det = `eklenen ${sr.spikeConc ? fmtConc(sr.spikeConc * C.concFactor(a)) + unitTxt() : "girilmedi"} · geri kazanım ${r.recovery !== null ? "%" + r.recovery.toFixed(0) : "—"} (kabul %${s.recovery_min_pct}–${s.recovery_max_pct})`;
+          if (r.recovery !== null && (r.recovery < s.recovery_min_pct || r.recovery > s.recovery_max_pct)) cls = "warn";
+        } else if (c) {
+          const x = r.conc / dil;
+          const out = x > c.xmax * 1.0001 ? "kalibrasyon aralığının üstünde – seyreltin" : x < c.xmin * 0.9999 ? "en düşük kalibratörün altında" : "kalibrasyon aralığında";
+          det = `${out} (${fmtConc(c.xmin)}–${fmtConc(c.xmax)}${unitTxt()})${dil !== 1 ? " · seyreltme ×" + dil : ""}`;
+          if (!/aralığında$/.test(out.split(" (")[0])) cls = "warn";
+        }
+      }
+      h += box(cls, "Konsantrasyon", r.conc === null || abs ? "—" : esc(fmtConc(r.conc) + unitTxt()), esc(det), true);
+    }
+    const tol = a.rtTol !== null ? a.rtTol : s.default_rt_tol_min;
+    if (q) {
+      const drt = a.expectedRt !== null ? q.rt - a.expectedRt : null;
+      h += box(drt === null ? "na" : Math.abs(drt) > tol ? "err" : "ok", "Alıkonma süresi (RT)", q.rt.toFixed(3) + " dk", drt === null ? "beklenen RT yok" : `Δ ${drt >= 0 ? "+" : ""}${drt.toFixed(3)} dk · tolerans ±${tol}`);
+    } else h += box("na", "Alıkonma süresi (RT)", "—", a.expectedRt !== null ? "beklenen " + a.expectedRt.toFixed(3) + " dk" : "");
+    if (a.qualQ1 !== null) {
+      const j = r.ion, rr = abs ? null : C.ratio(r), d = C.ionDecision(r);
+      let gauge = "";
+      if (j && j.low !== null && rr !== null) {
+        const lo = Math.min(j.low, rr) * 0.85, hi = Math.max(j.high, rr) * 1.1, P = (v) => (100 * (v - lo) / (hi - lo)).toFixed(1) + "%";
+        gauge = `<div class="gauge" role="img" aria-label="Ölçülen oran %${rr.toFixed(1)}, kabul aralığı %${j.low.toFixed(1)}–%${j.high.toFixed(1)}"><div class="track"></div><div class="band" style="left:${P(j.low)};width:calc(${P(j.high)} - ${P(j.low)})"></div><div class="ref" style="left:${P(j.reference)}"></div><div class="mark ${j.decision}" style="left:${P(rr)}"></div><span class="lbl" style="left:${P(j.low)}">${j.low.toFixed(1)}</span><span class="lbl" style="left:${P(j.high)}">${j.high.toFixed(1)}</span></div>`;
+      }
+      const det = j && j.low !== null ? `ref. %${j.reference.toFixed(1)} · kabul %${j.low.toFixed(1)}–${j.high.toFixed(1)}` : r.ionRef && r.ionRef.mode === "fixed" ? "sabit referans girilmemiş" : "referans yok (seride kalibratör yok)";
+      h += box(d === "PASS" ? "ok" : d === "FAIL" ? "err" : "na", `İyon oranı ${d ? `<span class="dec dec-${d}">${d}</span>` : ""}`, rr === null ? "—" : "%" + rr.toFixed(1), det, false, gauge);
+    } else h += box("na", "İyon oranı", "—", "metotta ikincil iyon yok");
+    h += box(!q || q.sn === null ? "na" : q.sn < s.min_sn_detect ? "err" : q.sn < s.min_sn_quant ? "warn" : "ok", "Sinyal / gürültü (S/N)", q && q.sn !== null ? fmt(q.sn, 0) : "—", `LOQ ≥ ${s.min_sn_quant} · tespit ≥ ${s.min_sn_detect}`);
+    const ir = r.istdResult, resp = abs ? null : C.response(r);
+    h += box(q ? "ok" : "na", "Alan (ana iyon)", q ? fmtInt(q.area) : "—", C.isIstd(a) ? "iç standart" : resp !== null ? `alan/ISTD ${fmt(resp, 4)}${ir && ir.quant ? " · ISTD alanı " + fmtInt(ir.quant.area) : ""}` : a.istd ? "iç standart piki yok" : "iç standart tanımlı değil");
+    $("params").innerHTML = h;
+  }
+
+  // ------------------------------------------------- küçük kalibrasyon grafiği
+  const mcv = $("miniCal"), mctx = mcv.getContext("2d");
+  function drawMiniCal() {
+    const box = mcv.parentElement, dpr = window.devicePixelRatio || 1, W = box.clientWidth, H = box.clientHeight;
+    if (!W || !H || $("view-review").hidden) return;
+    mcv.width = Math.round(W * dpr); mcv.height = Math.round(H * dpr); mctx.setTransform(dpr, 0, 0, dpr, 0, 0); mctx.clearRect(0, 0, W, H);
+    const r = state.cur, sr = curSample(), info = $("miniCalInfo"), muted = css("--muted"), line = css("--line"), cq = css("--quant"), cerr = css("--err-fg");
+    mctx.font = "12px " + css("--sans"); mctx.fillStyle = muted; mctx.textBaseline = "top";
+    const msg = (t) => { info.innerHTML = ""; mctx.textAlign = "left"; mctx.fillText(t, 12, 8); };
+    if (!r) return msg("Madde seçin.");
+    if (C.isIstd(r.analyte)) return msg("İç standart: kalibrasyon eğrisi yok.");
+    const c = r.curve;
+    if (!c) {
+      const cals = calSamples(), nLv = calLevels(cals).length;
+      return msg(!cals.length ? "Kalibratör yüklenmedi (1 · Kalibratör yükle)." : nLv < 2 ? `Eğri için en az 2 farklı seviyede kalibratör gerekli (şu an ${nLv}).` : "Eğri kurulamadı: bu maddenin kalibratör piklerini ve konsantrasyonlarını kontrol edin.");
+    }
+    const pts = c.points.filter((p) => p[1] !== null && p[2] !== null);
+    const okR2 = c.r2 === null || c.r2 >= state.settings.cal_min_r2;
+    info.innerHTML = `R² <b class="${okR2 ? "good" : "bad"}">${c.r2 !== null ? c.r2.toFixed(4) : "—"}</b> · ${c.n} nokta · ${c.weighting === "none" ? "ağırlıksız" : c.weighting} · <button class="link" id="miniCalMore">ayrıntı</button>`;
+    $("miniCalMore").onclick = () => { state.calAnalyte = r.analyte.name; showTab("calib", "calCurveSec"); };
+    const isCal = sr.sampleType === "cal", y0 = !r.markedAbsent ? C.calResponse(r) : null;
+    const xs0 = !isCal && r.conc !== null && !r.markedAbsent ? r.conc / (sr.dilution || 1) : null;
+    const f = (x) => c.a2 * x * x + c.a1 * x + c.a0;
+    const xmax = Math.max(...pts.map((p) => p[1]), xs0 !== null ? Math.min(xs0, c.xmax * 4) : 0) * 1.08 || 1;
+    const ymax = Math.max(...pts.map((p) => p[2]), f(xmax), y0 || 0) * 1.08 || 1;
+    const P = { l: 50, r: 12, t: 8, b: 30 };
+    const X = (x) => P.l + x / xmax * (W - P.l - P.r), Y = (y) => H - P.b - y / ymax * (H - P.t - P.b);
+    mctx.strokeStyle = line; mctx.lineWidth = 1;
+    mctx.textAlign = "center"; mctx.textBaseline = "top";
+    niceTicks(0, xmax, Math.max(3, Math.floor(W / 80))).forEach((x) => { mctx.beginPath(); mctx.moveTo(X(x), P.t); mctx.lineTo(X(x), H - P.b); mctx.stroke(); mctx.fillText(String(+x.toPrecision(4)), X(x), H - P.b + 5); });
+    mctx.textAlign = "right"; mctx.textBaseline = "middle";
+    niceTicks(0, ymax, 4).forEach((y) => { mctx.beginPath(); mctx.moveTo(P.l, Y(y)); mctx.lineTo(W - P.r, Y(y)); mctx.stroke(); mctx.fillText(String(+y.toPrecision(3)), P.l - 5, Y(y)); });
+    mctx.textAlign = "right"; mctx.textBaseline = "bottom"; mctx.fillText("kons." + unitTxt(), W - P.r, H - 1);
+    mctx.textAlign = "left"; mctx.textBaseline = "top"; mctx.fillText("alan / ISTD", 4, 0);
+    mctx.save(); mctx.beginPath(); mctx.rect(P.l, P.t - 2, W - P.l - P.r, H - P.t - P.b + 4); mctx.clip();
+    mctx.strokeStyle = cq; mctx.lineWidth = 1.8; mctx.beginPath();
+    for (let i = 0; i <= 60; i++) { const x = xmax * i / 60; if (i) mctx.lineTo(X(x), Y(f(x))); else mctx.moveTo(X(x), Y(f(x))); }
+    mctx.stroke();
+    const s = state.settings;
+    for (const p of pts) {
+      const bad = p[5] !== null && Math.abs(p[5] - 100) > C.CAL.accuracyLimit(p[1], c.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct);
+      mctx.beginPath(); mctx.arc(X(p[1]), Y(p[2]), 4.5, 0, Math.PI * 2);
+      if (p[3]) { mctx.fillStyle = bad ? cerr : cq; mctx.fill(); } else { mctx.strokeStyle = muted; mctx.lineWidth = 2; mctx.stroke(); }
+    }
+    mctx.restore();
+    mctx.font = "600 12px " + css("--sans");
+    if (isCal && y0 !== null && sr.calConc !== null) {   // seçili kalibratörün noktası
+      const x = sr.calConc * C.concFactor(r.analyte);
+      mctx.strokeStyle = cerr; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(X(x), Y(y0), 8, 0, Math.PI * 2); mctx.stroke();
+      mctx.fillStyle = cerr; mctx.textAlign = X(x) > W * 0.6 ? "right" : "left"; mctx.textBaseline = "bottom";
+      mctx.fillText("bu kalibratör" + (r.calAccuracy !== null ? ` (%${r.calAccuracy.toFixed(0)})` : ""), X(x) + (X(x) > W * 0.6 ? -12 : 12), Y(y0) - 6);
+    } else if (xs0 !== null && y0 !== null) {          // numunenin eğri üzerindeki yeri
+      const px = Math.min(X(xs0), W - P.r), py = Math.max(Y(y0), P.t);
+      mctx.strokeStyle = cerr; mctx.lineWidth = 1; mctx.setLineDash([4, 3]);
+      mctx.beginPath(); mctx.moveTo(P.l, py); mctx.lineTo(px, py); mctx.lineTo(px, H - P.b); mctx.stroke(); mctx.setLineDash([]);
+      mctx.fillStyle = cerr; mctx.save(); mctx.translate(px, py); mctx.rotate(Math.PI / 4); mctx.fillRect(-5, -5, 10, 10); mctx.restore();
+      mctx.textAlign = px > W * 0.6 ? "right" : "left"; mctx.textBaseline = "bottom";
+      mctx.fillText("bu numune: " + fmtConc(xs0) + unitTxt() + (xs0 > c.xmax * 1.0001 ? " (aralık dışı)" : ""), px + (px > W * 0.6 ? -10 : 10), py - 6);
+    }
+  }
+  new ResizeObserver(() => drawMiniCal()).observe(mcv.parentElement);
+
+  // ----------------------------------------- kalibrasyon uyarı şeridi (üstte)
+  function renderCalWarn() {
+    const box = $("calWarn"), cals = calSamples(), parts = [];
+    if (cals.length) {
+      const miss = cals.filter((sr) => sr.calConc === null || sr.calConc === undefined).length;
+      if (miss) parts.push(`<span>⚠ <b>${miss} kalibratörün konsantrasyonu girilmedi</b> – eğri bu noktalar olmadan kuruluyor. <button data-cw="calConcSec">Konsantrasyonları gir</button></span>`);
+      const nLv = calLevels(cals).length;
+      if (nLv < state.settings.cal_min_points) parts.push(`<span>Eğride ${nLv} seviye var; en az ${state.settings.cal_min_points} önerilir.</span>`);
+      if (!state.suggestDismissed && state.method) {
+        const fac = C.suggestConcFactors(state.samples);
+        const xs = cals.map((sr) => sr.calConc).filter((x) => x > 0), span = xs.length ? Math.max(...xs) / Math.min(...xs) : 1;
+        const wSug = state.settings.cal_weighting === "none" && span >= 20;
+        if (fac.length || wSug) parts.push(`<span>💡 Kalibrasyon önerisi: ${[fac.length ? `${fac.length} maddede konsantrasyon katsayısı` : "", wSug ? "1/x ağırlıklandırma" : ""].filter(Boolean).join(", ")}. <button data-cw="calConcSec">Önerileri gör</button></span>`);
+      }
+    }
+    box.innerHTML = parts.join(""); box.hidden = !parts.length;
+  }
+  $("calWarn").addEventListener("click", (e) => { const b = e.target.closest("[data-cw]"); if (b) showTab("calib", b.dataset.cw); });
 
   // sürükleme
   function hit(px, py) {
@@ -867,7 +1154,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     C.refreshBatch(state.samples, state.settings);
     if (C.isIstd(state.cur.analyte) || sr.sampleType === "cal") { if (full || !state.drag) renderTable(); else { refreshCurrentRow(); drawChart(); } }
     else { refreshCurrentRow(); drawChart(); }
-    if (full) { renderMatrix(); renderRefs(); if (!$("view-method").hidden) renderMethod(); }
+    if (full) { renderMatrix(); renderRefs(); renderCalWarn(); if (!$("view-method").hidden) renderMethod(); }
   }
   $("btnAuto").addEventListener("click", () => { if (state.cur) { C.reintegrateAuto(state.cur, state.settings); afterEdit(true); drawChart(true); } });
   $("btnAbsent").addEventListener("click", () => { if (state.cur) { state.cur.markedAbsent = !state.cur.markedAbsent; afterEdit(true); } });
@@ -881,6 +1168,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     renderMatrix();
   }
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { if (!$("mainMenu").hidden) { closeMenu(); return; } if ($("view-review").hidden && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { showTab("review"); return; } }
     if ($("view-review").hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.target.tagName === "BUTTON" && e.key === "Enter") return;
     const rs = visibleResults(), i = rs.indexOf(state.cur);
     if (e.key === "Enter") { e.preventDefault(); approveNext(); }
@@ -888,7 +1176,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); selectResult(rs[i - 1], true); }
   });
   $("onlyReview").addEventListener("change", (e) => { state.onlyReview = e.target.checked; renderTable(); });
-  $("hideIstd").addEventListener("change", (e) => { state.hideIstd = e.target.checked; renderTable(); });
+  $("showIstd").addEventListener("change", (e) => { state.hideIstd = !e.target.checked; renderTable(); });
   $("groupIstd").addEventListener("change", (e) => { state.groupIstd = e.target.checked; renderTable(); });
 
   // ------------------------------------------------------------- kalibrasyon
@@ -1044,7 +1332,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       saveActiveMethod(); batchChanged(); toast(fac.length + " maddenin katsayısı metoda kaydedildi (" + state.store.active + ")");
     } else if (id === "sugApplyW") {
       state.settings.cal_weighting = "1/x"; persistSettings(); batchChanged(); toast("Kalibrasyon ağırlığı: 1/x");
-    } else if (id === "sugDismiss") { state.suggestDismissed = true; renderCalib(); }
+    } else if (id === "sugDismiss") { state.suggestDismissed = true; renderCalib(); renderCalWarn(); }
   });
   function renderCalSummary(targets, ref, curveOk) {
     $("calSumNote").textContent = `R² ≥ ${state.settings.cal_min_r2}, en az ${state.settings.cal_min_points} nokta, doğruluk ±%${state.settings.cal_accuracy_pct} (en düşükte ±%${state.settings.cal_accuracy_lloq_pct})`;
@@ -1065,8 +1353,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     if (pk) {   // kalibratör noktasının pikini İnceleme ekranında aç; oradaki "Eğriyi göster" geri getirir
       state.si = +pk.dataset.peak; state.onlyReview = false; $("onlyReview").checked = false;
       const r = curSample().results.find((x) => x.analyte.name === state.calAnalyte); if (!r) return;
-      showTab("review"); renderSamples(); state.cur = r; renderTable(); selectResult(r, true);
-      $("chart").scrollIntoView({ block: "center" }); return;
+      showTab("review"); renderSamples(); state.cur = r; renderTable(); selectResult(r, true); return;
     }
     const un = e.target.closest("[data-uncal]"); if (un) { const sr = state.samples[+un.dataset.uncal]; sr.sampleType = "sample"; sr.calConc = null; batchChanged(); return; }
     const rm = e.target.closest("[data-remove]"); if (rm) { state.samples.splice(+rm.dataset.remove, 1); state.si = Math.min(state.si, state.samples.length - 1); state.cur = null; batchChanged(); return; }
@@ -1109,7 +1396,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   function renderMatrixCheck() {
     const t = $("mxTable"); if (!t || $("view-batch").hidden) return;
     const nq = state.samples.filter((sr) => sr.sampleType === "qc").length, nb = state.samples.filter((sr) => sr.sampleType === "blank").length;
-    $("mxNote").textContent = `${nq} spike/QC · ${nb} blank` + (nq + nb ? "" : " — soldaki panelden numune tipini 'QC / Spike' veya 'Blank' yapın");
+    $("mxNote").textContent = `${nq} spike/QC · ${nb} blank` + (nq + nb ? "" : " — 'Seçili numune ayarları'ndan numune tipini 'QC / Spike' veya 'Blank' yapın");
     if (!state.samples.length || !(nq + nb)) { t.innerHTML = ""; return; }
     let h = "<thead><tr><th>Analit</th><th class='n'>İyon oranı ref. %</th><th>Spike/QC oranı % (karar, sapma)</th><th>Blank quant alanı</th><th class='n'>Blank / spike %</th><th class='n'>Geri kazanım %</th><th>Değerlendirme</th></tr></thead><tbody>";
     for (const row of C.matrixSummary(state.samples)) {
@@ -1189,7 +1476,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     if (e) { e.text = C.methodToCsv(state.method); saveStore(); }
     state.samples.forEach((sr) => sr.results.forEach((r) => C.updateFlags(r, state.settings)));
     C.refreshBatch(state.samples, state.settings);
-    renderSamples(); renderTable(); renderMatrix(); renderRefs();
+    renderSamples(); renderTable(); renderMatrix(); renderRefs(); renderCalWarn();
     if (!$("view-calib").hidden) renderCalib();
   }
   $("methodName").addEventListener("change", (e) => {

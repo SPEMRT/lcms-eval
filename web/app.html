@@ -238,6 +238,46 @@ details.more { padding: 0 10px 10px; }
 details.more summary { cursor: pointer; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
 details.more .readout { grid-template-columns: minmax(0, 1fr); }
 
+/* ---------- madde odaklı görünüm (Maddeye göre) ---------- */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; padding: 5px 12px; }
+.seg button[aria-pressed="true"] { background: var(--quant); color: #fff; }
+.review.by-analyte { grid-template-columns: 210px minmax(0, 1fr) minmax(360px, 34%); }
+.anlist { overflow-y: auto; min-height: 0; flex: 1; padding: 0 4px 6px; display: flex; flex-direction: column; gap: 1px; }
+.anrow { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: none; background: none; border-radius: 5px; padding: 4px 6px 4px 14px; font-size: 13px; }
+.anrow:hover { background: var(--surface-2); }
+.anrow.istd { padding-left: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); background: var(--surface-2); margin-top: 4px; }
+.anrow[aria-current="true"] { background: var(--sel); }
+.anrow .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.anrow .fc { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.anrow .pd { font-family: var(--mono); font-size: 11px; min-width: 30px; text-align: right; }
+.anrow .pd.w { color: var(--warn-fg); font-weight: 600; } .anrow .pd.ok { color: var(--ok-fg); }
+.gtools { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 0 10px 6px; font-size: 12.5px; }
+.chip { border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.chip[aria-pressed="true"] { background: var(--sel); border-color: var(--quant); font-weight: 600; }
+.pgrid-wrap { padding: 0 10px 10px; }
+.psec-h { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 8px 0 4px; display: flex; gap: 10px; align-items: baseline; }
+.psec-h span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.psec-h button.link { border: none; background: none; padding: 0; color: var(--quant); text-decoration: underline; cursor: pointer; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.pgrid.one-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; padding-bottom: 4px; }
+.pbx { display: flex; flex-direction: column; gap: 1px; padding: 4px 6px 3px; border: 1px solid var(--line); border-top: 3px solid #aab2bd; border-radius: 6px; background: var(--surface); text-align: left; min-width: 0; cursor: pointer; font-size: 12px; }
+.pbx.cal { border-top-style: dashed; }
+.pbx.st-ok { border-top-color: var(--ok-fg); } .pbx.st-warn { border-top-color: #e0a100; } .pbx.st-err { border-top-color: var(--err-fg); }
+.pbx.st-appr { border-top-color: var(--quant); } .pbx.st-abs { border-top-color: #aab2bd; }
+.pbx.st-warn, .pbx.st-err { background: color-mix(in srgb, var(--warn-bg) 45%, var(--surface)); }
+.pbx[aria-current="true"] { outline: 2px solid var(--quant); outline-offset: 0; }
+.pbx .h { display: flex; gap: 4px; align-items: baseline; }
+.pbx .h .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.pbx .h .c { font-family: var(--mono); font-weight: 600; }
+.pbx canvas { width: 100%; height: 52px; display: block; }
+.pbx .f { display: flex; justify-content: space-between; gap: 4px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.pbx .f .bad { color: var(--err-fg); font-weight: 600; }
+.istdw { font-size: 10.5px; font-weight: 600; color: var(--err-fg); border: 1px solid var(--err-fg); border-radius: 4px; padding: 0 3px; white-space: nowrap; }
+.bulk { border-top: 1px solid var(--line); padding: 6px 10px 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; }
+.bulk b { font-weight: 600; }
+.bulk .warnbox { flex-basis: 100%; white-space: normal; }
+
 @media (max-width: 1100px) {
   .wrap { height: auto; }
   .review { grid-template-columns: minmax(0, 1fr); }
@@ -248,12 +288,14 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   .mini-cal { flex: none; height: 240px; }
   section.panel { overflow: visible; }
 }
+@media (max-width: 1100px) { .review.by-analyte { grid-template-columns: minmax(0, 1fr); } .anlist { max-height: 220px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
 <div class="wrap">
   <header class="bar">
     <div class="brand">LCMS Eval</div>
+    <div class="seg" role="group" aria-label="İnceleme görünümü"><button id="modeSample" aria-pressed="true" title="Bir numunenin tüm maddeleri">Numuneye göre</button><button id="modeAnalyte" aria-pressed="false" title="Bir maddenin tüm numunelerdeki piki">Maddeye göre</button></div>
     <div class="method-pick">
       <label for="methodSelect">Metot</label>
       <select id="methodSelect" aria-label="Etkin metot"></select>
@@ -288,7 +330,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
 
   <!-- İnceleme (tek ekran) -->
   <section id="view-review" class="review">
-    <div class="card" aria-label="Numuneler">
+    <div class="card" id="smpCard" aria-label="Numuneler">
       <div class="card-h">Numuneler <span class="r" id="smpCount"></span></div>
       <div class="samples" id="sampleList"></div>
       <details class="sample-meta" id="sampleMeta" hidden>
@@ -304,7 +346,19 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       </details>
     </div>
 
-    <div class="card" aria-label="Maddeler">
+    <div class="card" id="anCard" aria-label="Maddeler (madde odaklı)" hidden>
+      <div class="card-h">Maddeler <span class="r" id="anCount"></span></div>
+      <div class="anlist" id="anList"></div>
+    </div>
+
+    <div class="card" id="gridCard" aria-label="Seçili maddenin tüm numunelerdeki piki" hidden>
+      <div class="card-h"><span id="gridTitle">Bu maddenin tüm numunelerdeki piki</span><span class="r" id="gridInfo"></span></div>
+      <div class="gtools" id="gridFilter" role="group" aria-label="Göster"></div>
+      <div class="scroll"><div class="pgrid-wrap" id="peakGrid"></div></div>
+      <div class="bulk" id="bulkBox"></div>
+    </div>
+
+    <div class="card" id="cmpCard" aria-label="Maddeler">
       <div class="card-h">Maddeler <span class="r" id="tblCount"></span></div>
       <div class="tbl-tools slim">
         <label><input type="checkbox" id="onlyReview"> Yalnız kontrol gerekenler</label>
@@ -436,6 +490,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
         <b>MS Chromatogram (MC)</b> işaretli olarak TXT oluşturun. <b>MS Quantitative Results</b> de işaretlenirse LabSolutions sınırları mor kesikli çizgiyle gösterilir ve alan farkı kontrol edilir.</p>
       <p><b>2.</b> Üstten metodu seçin (yeni metot için <i>☰ Diğer → Metot TXT'den oluştur</i>). <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyin; konsantrasyonlar dosya adından okunur ve <i>☰ Diğer → Kalibratör konsantrasyonları</i> sayfası açılır. Orada kontrol edin, gerekirse düzeltin; bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. <i>Öneriler</i> kutusu LabSolutions sonuçlarına göre farklı konsantrasyonlu maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir. Konsantrasyonu eksik kalibratör ya da bekleyen öneri varsa üstte <b>sarı şerit</b> çıkar; tıklayınca ilgili sayfaya gider. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. Sonra <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
       <p><b>3. Ana ekran</b> dört bölümdür: <b>Numuneler</b> (kalibratör / blank-QC / numune grupları; sağdaki "3 ⚠" kontrol bekleyen madde sayısı, "5 ✓" bulunan madde sayısı), <b>Maddeler</b> (durum noktası, RT, iyon oranı, S/N, konsantrasyon; ölçütü geçmeyen değer kırmızı), <b>pik</b> ve altta <b>kalibrasyon</b> ile <b>değerlendirme</b>. Maddeler varsayılan olarak <b>iç standarda göre gruplanır</b>: gri başlık satırı iç standarttır, altındaki girintili maddeler onu kullanır. Kalibrasyon grafiğinde kırmızı ◆ seçili numunenin eğri üzerindeki yeridir; bir <b>kalibratör noktasına tıklayınca</b> o kalibratördeki pik açılır, <i>← numuneye dön</i> ile geri gelinir. Kalibrasyon aralığı dışındaki sonuçlar yalnız bilgi olarak yazılır, "Kontrol et" yapılmaz. Değerlendirme kutularının sol şeridi yeşil = uygun, sarı = dikkat, kırmızı = ölçüt dışı, gri = hesaplanamadı. Numune tipi, seyreltme ve spike konsantrasyonu Numuneler bölümünün altındaki <i>Seçili numune ayarları</i>ndadır. Tüm sütunlar <i>☰ Diğer → Ayrıntılı sonuç tablosu</i>ndadır.</p>
+      <p><b>Maddeye göre görünüm</b> (üstteki <i>Numuneye göre / Maddeye göre</i> düğmesi): solda maddeler (iç standarda göre gruplu; "6/11" = numunelerin kaçında pik var, "2 ⚠" = kontrol bekleyen kutu, ✓ = bitti). Ortada seçili maddenin tüm numunelerdeki piki küçük kutular halindedir: üstte kesikli çerçeveli <b>kalibratörler</b> (referans; tek satır, "tümünü göster" ile açılır), sonra blank, QC ve numuneler. Kutuların zaman ekseni aynıdır, kesikli çizgi beklenen RT'dir; üst şerit rengi durumu, kırmızı değer ölçüt dışını gösterir. <b>⚠ ISTD %30</b> etiketi: o numunede iç standart alanı kalibratörlerdeki ortalamanın %50'sinin altında. Kutuya tıklayınca pik sağda büyük açılır; <b>elle integrasyon orada</b> mavi sınır çizgilerini sürükleyerek yapılır (Otomatik / Pik yok düğmeleri de aynı). <i>Toplu işlem</i>: "pik olmayanları negatif kapat" (kalibratörler hariç; pik yok veya S/N tespit sınırının altında) ve "tüm ölçütleri geçenleri onayla"; ikisi de önce listeyi gösterip onay ister, son toplu işlem geri alınabilir, Excel'in <i>Onay</i> sütununda "toplu onay / toplu negatif / tek tek onay" yazar. <kbd>Enter</kbd> onaylar ve bu maddede sıradaki kontrol bekleyen kutuya, madde bitince sıradaki maddeye geçer; <kbd>←</kbd> <kbd>→</kbd> kutular, <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir.</p>
       <p><b>4.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin. Kalibrasyon sayfasında her noktanın yanındaki <i>Piki göster</i> o pike götürür; ana ekrandaki küçük eğri hemen güncellenir. <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer, <kbd>Esc</kbd> diğer sayfalardan ana ekrana döner.</p>
       <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
       <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi "Seçili numune ayarları"ndan değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
@@ -467,7 +522,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   const devTxt = (r) => { const j = r.ion; return j && j.deviation !== null ? (j.deviation >= 0 ? "+" : "") + j.deviation.toFixed(1) : ""; };
   const needsReview = (r) => ["Kontrol et", "Pik bulunamadı"].includes(C.status(r));
 
-  const state = { method: null, settings: Object.assign({}, C.DEFAULT_SETTINGS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: true, groupIstd: true, view: null, drag: null };
+  const state = { method: null, settings: Object.assign({}, C.DEFAULT_SETTINGS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: true, groupIstd: true, view: null, drag: null,
+    mode: "sample", an: null, gridFilter: "all", bulkUndo: null };
 
   // ------------------------------------------------------------- yardımcı
   let toastT;
@@ -780,7 +836,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   function renderTable() {
     const rs = visibleResults();
     if (!state.samples.length) { TABLES.forEach(([id]) => ($(id).innerHTML = "")); $("tblCount").textContent = ""; $("detailCount").textContent = ""; state.cur = null; drawChart(); return; }
-    if (!rs.includes(state.cur)) state.cur = rs.find((r) => !C.isIstd(r.analyte) && r.quant && !r.markedAbsent && C.status(r) !== "Pik bulunamadı") || rs[0] || null;
+    if (!(state.mode === "analyte" && state.cur) && !rs.includes(state.cur)) state.cur = rs.find((r) => !C.isIstd(r.analyte) && r.quant && !r.markedAbsent && C.status(r) !== "Pik bulunamadı") || rs[0] || null;
     TABLES.forEach(([id, cols, cells]) => {
       if (id === "resTable" && $("view-detail").hidden) { $(id).innerHTML = ""; return; }
       const t = $(id), full = id === "resTable";
@@ -791,6 +847,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const nfound = all.filter((r) => r.quant && !r.markedAbsent && C.status(r) !== "Pik bulunamadı").length;
     $("tblCount").textContent = `${nfound} bulundu · ${nrev} kontrol`;
     $("detailCount").textContent = `${curSample().file.sampleName} · ${all.length} analit · ${nrev} kontrol gerekli`;
+    if (state.mode === "analyte") { renderByAnalyte(); drawChart(true); return; }
     const sel = $("cmpTable").querySelector('tr.row[aria-selected="true"]'); if (sel) sel.scrollIntoView({ block: "nearest" });
     drawChart(true);
   }
@@ -803,6 +860,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       if (nt) nt.addEventListener("click", () => { selectResult(rs[i]); if (id === "resTable") showTab("review"); });
     });
     renderSamples();
+    if (state.mode === "analyte") { if (state.drag) updateBox(state.si); else renderByAnalyte(); }
   }
   function selectResult(r, scroll) {
     state.cur = r;
@@ -1195,11 +1253,12 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     if (full) { renderMatrix(); renderRefs(); renderCalWarn(); if (!$("view-method").hidden) renderMethod(); }
   }
   $("btnAuto").addEventListener("click", () => { if (state.cur) { C.reintegrateAuto(state.cur, state.settings); afterEdit(true); drawChart(true); } });
-  $("btnAbsent").addEventListener("click", () => { if (state.cur) { state.cur.markedAbsent = !state.cur.markedAbsent; afterEdit(true); } });
+  $("btnAbsent").addEventListener("click", () => { if (state.cur) { state.cur.markedAbsent = !state.cur.markedAbsent; state.cur.bulkAbsent = false; afterEdit(true); } });
   $("btnApprove").addEventListener("click", approveNext);
   function approveNext() {
     const r = state.cur; if (!r) return;
-    r.reviewed = true;
+    r.reviewed = true; r.bulkApproved = false;
+    if (state.mode === "analyte") { approveNextAnalyte(); return; }
     const rs = visibleResults(), i = rs.indexOf(r);
     if (state.onlyReview) { renderTable(); const rs2 = visibleResults(); if (rs2.length) selectResult(rs2[Math.min(i, rs2.length - 1)], true); }
     else { refreshCurrentRow(); if (i + 1 < rs.length) selectResult(rs[i + 1], true); else renderInfo(); }
@@ -1208,6 +1267,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { if (!$("mainMenu").hidden) { closeMenu(); return; } if ($("view-review").hidden && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { showTab("review"); return; } }
     if ($("view-review").hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.target.tagName === "BUTTON" && e.key === "Enter") return;
+    if (state.mode === "analyte") { if (keyAnalyte(e)) e.preventDefault(); return; }
     const rs = visibleResults(), i = rs.indexOf(state.cur);
     if (e.key === "Enter") { e.preventDefault(); approveNext(); }
     else if (e.key === "ArrowDown" && i + 1 < rs.length) { e.preventDefault(); selectResult(rs[i + 1], true); }
@@ -1217,6 +1277,289 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   $("showIstd").addEventListener("change", (e) => { state.hideIstd = !e.target.checked; renderTable(); });
   $("groupIstd").addEventListener("change", (e) => { state.groupIstd = e.target.checked; $("showIstd").disabled = state.groupIstd; lsSet("lcmseval.groupIstd", state.groupIstd ? "1" : "0"); renderTable(); });
   state.groupIstd = lsGet("lcmseval.groupIstd") !== "0"; $("groupIstd").checked = state.groupIstd; $("showIstd").disabled = state.groupIstd;
+
+  // ------------------------------------------------- madde odaklı görünüm (Maddeye göre)
+  // Bir maddenin tüm numunelerdeki piki küçük kutular halinde; kutuya tıklayınca sağdaki büyük pikte açılır
+  // (sınırlar orada sürüklenerek elle integre edilir). Yalnız arayüz: çekirdek hesaplar aynı.
+  const ISTD_LOW_PCT = 50;   // ISTD alanı kalibratörlerin ISTD ortalamasının bu yüzdesinin altındaysa kutuda uyarı
+  const SEC_DEF = [["cal", ["cal", "zero"], "Kalibratörler", "referans: pik şekli ve RT böyle olmalı"], ["blank", ["blank"], "Blank", "burada pik olmamalı"],
+    ["qc", ["qc"], "QC / spike", ""], ["sample", ["sample"], "Numuneler", ""]];
+  const GFILTERS = [["all", "Tümü"], ["review", "Kontrol bekleyen"], ["peak", "Pik olan"], ["nopeak", "Pik yok"]];
+  const hasPeak = (r) => !!(r && r.quant && !r.markedAbsent && C.status(r) !== "Pik bulunamadı");
+  const resOf = (sr, name) => sr.results.find((x) => x.analyte.name === name) || null;
+  const isCalType = (sr) => sr.sampleType === "cal" || sr.sampleType === "zero";
+  function approvalTxt(r) {
+    if (r.markedAbsent) return r.bulkAbsent ? "toplu negatif" : "analist: pik yok";
+    return r.reviewed ? (r.bulkApproved ? "toplu onay" : "tek tek onay") : "";
+  }
+  state.calOneRow = lsGet("lcmseval.calOneRow") !== "0";
+
+  function setMode(m) {
+    state.mode = m;
+    const an = m === "analyte";
+    $("modeSample").setAttribute("aria-pressed", String(!an)); $("modeAnalyte").setAttribute("aria-pressed", String(an));
+    $("view-review").classList.toggle("by-analyte", an);
+    $("smpCard").hidden = an; $("cmpCard").hidden = an; $("anCard").hidden = !an; $("gridCard").hidden = !an;
+    lsSet("lcmseval.reviewMode", m);
+    if (an) {
+      if (state.cur) state.an = state.cur.analyte.name;
+      if (!state.an || !anNames().includes(state.an)) state.an = anNames().find((n) => !C.isIstd(analyteDef(n))) || null;
+      pickBox(state.si >= 0 ? state.si : 0, true);
+    } else { renderSamples(); renderTable(); }
+    showTab("review");
+  }
+  $("modeSample").addEventListener("click", (e) => { setMode("sample"); e.currentTarget.blur(); });
+  $("modeAnalyte").addEventListener("click", (e) => { setMode("analyte"); e.currentTarget.blur(); });
+
+  const analyteDef = (n) => state.method ? state.method.analytes.find((a) => a.name === n) : null;
+  // Madde sırası: iç standart başlığı + ona bağlı maddeler (ana ekrandaki gruplamayla aynı)
+  function anOrder() {
+    if (!state.method) return [];
+    const as = state.method.analytes, out = [], used = new Set();
+    for (const h of as.filter((a) => C.isIstd(a))) { out.push(h); as.filter((a) => !C.isIstd(a) && a.istd === h.name).forEach((a) => { out.push(a); used.add(a); }); }
+    as.forEach((a) => { if (!C.isIstd(a) && !used.has(a)) out.push(a); });
+    return out;
+  }
+  const anNames = () => anOrder().map((a) => a.name);
+  // Kutuların sırası: kalibratörler (kons. sırasıyla), blank, QC, numuneler; filtre kalibratörlere uygulanmaz
+  function boxOrder(name) {
+    const out = [];
+    for (const [key, types] of SEC_DEF) {
+      let idx = state.samples.map((sr, i) => i).filter((i) => types.includes(state.samples[i].sampleType));
+      if (key === "cal") idx.sort((p, q) => (state.samples[p].calConc ?? Infinity) - (state.samples[q].calConc ?? Infinity) || p - q);
+      else idx = idx.filter((i) => passFilter(resOf(state.samples[i], name)));
+      out.push([key, idx]);
+    }
+    return out;
+  }
+  function passFilter(r) {
+    const f = state.gridFilter;
+    return f === "all" || (f === "review" ? r && needsReview(r) : f === "peak" ? hasPeak(r) : !hasPeak(r));
+  }
+  const navList = (name) => boxOrder(name).flatMap(([, idx]) => idx);
+  function anStats(name) {
+    const rs = state.samples.map((sr) => [sr, resOf(sr, name)]).filter(([, r]) => r);
+    const nonCal = rs.filter(([sr]) => !isCalType(sr));
+    return { n: nonCal.length, found: nonCal.filter(([, r]) => hasPeak(r)).length, pending: rs.filter(([, r]) => needsReview(r)).length };
+  }
+  // ISTD alanı: kalibratörlerdeki ISTD alanı ortalamasına göre yüzde (kalibratör yoksa tüm seri)
+  function istdRefs() {
+    const out = {};
+    if (!state.method) return out;
+    for (const a of state.method.analytes.filter((x) => C.isIstd(x))) {
+      const areas = (pool) => pool.map((sr) => resOf(sr, a.name)).filter((r) => r && r.quant && !r.markedAbsent).map((r) => r.quant.area);
+      let v = areas(state.samples.filter((sr) => sr.sampleType === "cal"));
+      if (!v.length) v = areas(state.samples);
+      out[a.name] = v.length ? v.reduce((p, q) => p + q, 0) / v.length : null;
+    }
+    return out;
+  }
+  function istdLow(sr, r, refs) {
+    const iname = C.isIstd(r.analyte) ? r.analyte.name : r.analyte.istd, ref = iname ? refs[iname] : null;
+    if (!ref) return null;
+    const ir = C.isIstd(r.analyte) ? r : resOf(sr, iname); if (!ir) return null;
+    const area = ir.quant && !ir.markedAbsent ? ir.quant.area : 0, pct = 100 * area / ref;
+    return pct < ISTD_LOW_PCT ? pct : null;
+  }
+
+  function renderAnList() {
+    const box = $("anList"), order = anOrder();
+    if (!state.samples.length || !order.length) { box.innerHTML = '<div class="empty" style="padding:16px 8px">Önce kalibratör ve numune yükleyin.</div>'; $("anCount").textContent = ""; return; }
+    let nPend = 0;
+    box.innerHTML = order.map((a) => {
+      const st = anStats(a.name), istd = C.isIstd(a); if (!istd) nPend += st.pending ? 1 : 0;
+      const pd = st.pending ? `<span class="pd w" title="${st.pending} kutu kontrol bekliyor">${st.pending} ⚠</span>` : `<span class="pd ok" title="kontrol bekleyen yok">✓</span>`;
+      return `<div class="anrow${istd ? " istd" : ""}" role="button" tabindex="-1" data-an="${esc(a.name)}" aria-current="${a.name === state.an}" title="${esc(istd ? "İç standart: " + a.name : a.name + " · ISTD: " + (a.istd || "—"))}">` +
+        `<span class="nm">${esc(a.name)}</span><span class="fc" title="numunelerin ${st.found}/${st.n} tanesinde pik var">${st.found}/${st.n}</span>${pd}</div>`;
+    }).join("");
+    $("anCount").textContent = nPend ? `${nPend} maddede bekleyen` : "hepsi kontrol edildi";
+    const cur = box.querySelector('.anrow[aria-current="true"]'); if (cur) cur.scrollIntoView({ block: "nearest" });
+  }
+  $("anList").addEventListener("click", (e) => { const row = e.target.closest("[data-an]"); if (row) selectAnalyte(row.dataset.an); });
+
+  function selectAnalyte(name, firstPending) {
+    state.an = name; state.bulkConfirm = null;
+    const nav = navList(name);
+    let si = firstPending ? nav.find((i) => needsReview(resOf(state.samples[i], name))) : undefined;
+    if (si === undefined) si = nav.includes(state.si) ? state.si : nav[0];
+    pickBox(si === undefined ? -1 : si, true);
+  }
+  // seçili maddede bir numunenin kutusunu seç; full = tüm listeyi yeniden çiz
+  function pickBox(si, full) {
+    if (si >= 0 && state.samples[si]) { state.si = si; state.cur = state.an ? resOf(state.samples[si], state.an) : null; }
+    else state.cur = null;
+    if (full) renderByAnalyte();
+    else document.querySelectorAll("#peakGrid .pbx").forEach((b) => b.setAttribute("aria-current", String(+b.dataset.si === state.si)));
+    const sel = $("peakGrid").querySelector('.pbx[aria-current="true"]'); if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
+    drawChart(true);
+  }
+
+  function boxHtml(si, refs) {
+    const sr = state.samples[si], r = resOf(sr, state.an); if (!r) return "";
+    const a = r.analyte, st = C.status(r), abs = r.markedAbsent, q = abs ? null : r.quant, s = state.settings;
+    const tol = a.rtTol !== null ? a.rtTol : s.default_rt_tol_min;
+    const rtBad = q && a.expectedRt !== null && Math.abs(q.rt - a.expectedRt) > tol;
+    const rr = abs ? null : C.ratio(r), d = C.ionDecision(r), snBad = q && q.sn !== null && q.sn < s.min_sn_quant;
+    const low = istdLow(sr, r, refs);
+    const conc = abs ? "neg." : C.isIstd(a) ? "" : r.conc === null ? (q ? "" : "—") : fmtConc(r.conc);
+    const cal = isCalType(sr);
+    const name = sr.file.sampleName + (cal && sr.calLevel && !String(sr.file.sampleName).includes(String(sr.calConc)) ? " · " + sr.calLevel : "");
+    return `<div class="pbx ${STATUS_CLASS[st]}${cal ? " cal" : ""}" role="button" tabindex="-1" data-si="${si}" aria-current="${si === state.si}" title="${esc(sr.file.sampleName + " · " + st + (C.isManual(r) ? " · manuel" : ""))}">` +
+      `<div class="h"><span class="n">${esc(name)}</span>${low !== null ? `<span class="istdw" title="İç standart alanı kalibratörlerdeki ortalamanın %${Math.round(low)}'i (eşik %${ISTD_LOW_PCT}): kayıp, matriks baskılaması veya enjeksiyon sorunu olabilir">⚠ ISTD %${Math.round(low)}</span>` : ""}<span class="c">${esc(conc)}</span></div>` +
+      `<canvas aria-hidden="true"></canvas>` +
+      `<div class="f"><span class="${rtBad ? "bad" : ""}">RT ${q ? q.rt.toFixed(2) : "–"}</span><span class="${d === "FAIL" ? "bad" : ""}">oran ${rr === null ? "–" : rr.toFixed(rr < 10 ? 1 : 0)}</span><span class="${snBad ? "bad" : ""}">S/N ${q && q.sn !== null ? fmt(q.sn, 0) : "–"}</span></div></div>`;
+  }
+  function renderByAnalyte() {
+    if (state.mode !== "analyte") return;
+    if (!state.an || !anNames().includes(state.an)) state.an = anNames().find((n) => !C.isIstd(analyteDef(n))) || null;
+    if (state.samples.length && state.an) {
+      if (!state.samples[state.si]) state.si = 0;
+      const want = resOf(state.samples[state.si], state.an); if (state.cur !== want) state.cur = want;
+    }
+    renderAnList();
+    const grid = $("peakGrid"), name = state.an, a = analyteDef(name);
+    $("gridFilter").innerHTML = "<span style='color:var(--muted)'>Göster:</span>" + GFILTERS.map(([k, t]) => {
+      const n = name ? state.samples.filter((sr) => !isCalType(sr)).filter((sr) => { const sv = state.gridFilter; state.gridFilter = k; const ok = passFilter(resOf(sr, name)); state.gridFilter = sv; return ok; }).length : 0;
+      return `<button class="chip" data-gf="${k}" aria-pressed="${state.gridFilter === k}">${t} ${n}</button>`;
+    }).join("");
+    if (!name || !a || !state.samples.length) { grid.innerHTML = '<div class="empty">Soldan bir madde seçin.</div>'; $("gridTitle").textContent = "Bu maddenin tüm numunelerdeki piki"; $("gridInfo").textContent = ""; renderBulk(); return; }
+    const st = anStats(name);
+    $("gridTitle").innerHTML = `<b style="color:var(--fg);text-transform:none;letter-spacing:0;font-size:14px">${esc(name)}</b>`;
+    $("gridInfo").textContent = `${C.isIstd(a) ? "iç standart" : "ISTD " + (a.istd || "—")}${a.expectedRt !== null ? " · beklenen RT " + a.expectedRt.toFixed(3) + " dk" : ""} · ${st.found}/${st.n} numunede pik · ${st.pending} kontrol bekliyor`;
+    const refs = istdRefs();
+    let h = "";
+    for (const [key, idx] of boxOrder(name)) {
+      const def = SEC_DEF.find((x) => x[0] === key);
+      if (!idx.length) continue;
+      const tog = key === "cal" && idx.length > 1 ? ` <button class="link" id="calRowTog">${state.calOneRow ? "tümünü göster" : "tek satıra küçült"}</button>` : "";
+      h += `<div class="psec-h">${def[2]} <span>${def[3]}</span>${tog}</div><div class="pgrid${key === "cal" && state.calOneRow ? " one-row" : ""}">${idx.map((i) => boxHtml(i, refs)).join("")}</div>`;
+    }
+    grid.innerHTML = h || '<div class="empty">Bu filtrede kutu yok.</div>';
+    drawBoxes();
+    renderBulk();
+  }
+  function updateBox(si) {
+    const old = $("peakGrid").querySelector(`.pbx[data-si="${si}"]`); if (!old) return;
+    old.outerHTML = boxHtml(si, istdRefs());
+    drawBoxes($("peakGrid").querySelector(`.pbx[data-si="${si}"]`));
+  }
+  $("gridFilter").addEventListener("click", (e) => { const b = e.target.closest("[data-gf]"); if (!b) return; state.gridFilter = b.dataset.gf; renderByAnalyte(); });
+  $("peakGrid").addEventListener("click", (e) => {
+    if (e.target.id === "calRowTog") { state.calOneRow = !state.calOneRow; lsSet("lcmseval.calOneRow", state.calOneRow ? "1" : "0"); renderByAnalyte(); return; }
+    const b = e.target.closest(".pbx"); if (b) pickBox(+b.dataset.si);
+  });
+
+  // Küçük pik çizimi: aynı RT penceresi (beklenen RT ± 0.3 dk); y ölçeği kutunun kendi tepesi, ama en düşük
+  // kalibratör tepesinin %30'undan küçük değil (gürültü büyütülüp pik gibi görünmesin)
+  function drawBoxes(only) {
+    const name = state.an, a = analyteDef(name); if (!a) return;
+    const rtsAll = state.samples.map((sr) => resOf(sr, name)).filter((r) => r && r.quant && !r.markedAbsent).map((r) => r.quant.rt).sort((p, q) => p - q);
+    const c0 = a.expectedRt !== null ? a.expectedRt : rtsAll.length ? rtsAll[rtsAll.length >> 1] : null;
+    const calH = state.samples.filter((sr) => sr.sampleType === "cal").map((sr) => resOf(sr, name)).filter((r) => r && r.quant && !r.markedAbsent).map((r) => r.quant.height);
+    const floor = calH.length ? Math.min(...calH) * 0.3 : 0;
+    const cq = css("--quant"), cl = css("--qual"), muted = css("--muted");
+    const boxes = only ? [only] : [...document.querySelectorAll("#peakGrid .pbx")];
+    for (const b of boxes) {
+      if (!b) continue;
+      const r = resOf(state.samples[+b.dataset.si], name), cv2 = b.querySelector("canvas"); if (!cv2 || !r) continue;
+      const dpr = window.devicePixelRatio || 1, W = cv2.clientWidth, H = cv2.clientHeight; if (!W || !H) continue;
+      cv2.width = Math.round(W * dpr); cv2.height = Math.round(H * dpr);
+      const g = cv2.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      const qt = r.quantTrace, lt = r.qualTrace;
+      if (!qt || c0 === null) { g.fillStyle = muted; g.font = "11px " + css("--sans"); g.fillText("iz yok", 4, 14); continue; }
+      const x0 = c0 - 0.3, x1 = c0 + 0.3;
+      let ymax = Math.max(floor, 1);
+      for (const t of [qt, lt]) if (t) for (let i = 0; i < t.rt.length; i++) if (t.rt[i] >= x0 && t.rt[i] <= x1) ymax = Math.max(ymax, t.intensity[i]);
+      ymax *= 1.1;
+      const X = (x) => (x - x0) / (x1 - x0) * W, Y = (y) => H - 2 - y / ymax * (H - 4);
+      g.strokeStyle = muted; g.lineWidth = 1; g.setLineDash([2, 2]);
+      if (a.expectedRt !== null) { g.beginPath(); g.moveTo(X(a.expectedRt), 0); g.lineTo(X(a.expectedRt), H); g.stroke(); }
+      g.setLineDash([]);
+      const pk = r.quant;
+      if (pk && !r.markedAbsent) {
+        g.beginPath(); g.moveTo(X(pk.start), Y(pk.baseStart));
+        g.lineTo(X(pk.start), Y(C.interp(pk.start, qt.rt, qt.intensity)));
+        for (let i = 0; i < qt.rt.length; i++) if (qt.rt[i] > pk.start && qt.rt[i] < pk.end) g.lineTo(X(qt.rt[i]), Y(qt.intensity[i]));
+        g.lineTo(X(pk.end), Y(C.interp(pk.end, qt.rt, qt.intensity))); g.lineTo(X(pk.end), Y(pk.baseEnd)); g.closePath();
+        g.globalAlpha = 0.25; g.fillStyle = cq; g.fill(); g.globalAlpha = 1;
+      }
+      const line = (t, color, w) => {
+        g.strokeStyle = color; g.lineWidth = w; g.beginPath(); let on = false;
+        for (let i = 0; i < t.rt.length; i++) { if (t.rt[i] < x0 - 0.02 || t.rt[i] > x1 + 0.02) continue; const px = X(t.rt[i]), py = Y(t.intensity[i]); if (on) g.lineTo(px, py); else { g.moveTo(px, py); on = true; } }
+        g.stroke();
+      };
+      if (lt) line(lt, cl, 1);
+      line(qt, cq, 1.4);
+    }
+  }
+  new ResizeObserver(() => { if (state.mode === "analyte") drawBoxes(); }).observe($("peakGrid"));
+
+  // Toplu işlem (yalnız seçili madde): her biri önce onay ister, son işlem geri alınabilir
+  function bulkTargets(kind) {
+    const name = state.an; if (!name) return [];
+    return state.samples.map((sr) => [sr, resOf(sr, name)]).filter(([sr, r]) => r && (kind === "neg"
+      ? !isCalType(sr) && !r.markedAbsent && (!r.quant || (r.quant.sn !== null && r.quant.sn < state.settings.min_sn_detect))
+      : C.status(r) === "Uygun"));
+  }
+  function renderBulk() {
+    const box = $("bulkBox");
+    if (state.mode !== "analyte" || !state.an) { box.innerHTML = ""; return; }
+    const neg = bulkTargets("neg"), ok = bulkTargets("ok");
+    let h = `<b>Bu madde için toplu işlem:</b>` +
+      `<button data-bulk="neg" ${neg.length ? "" : "disabled"} title="Kalibratörler hariç; pik bulunamayan veya S/N < ${state.settings.min_sn_detect} olan kutular 'pik yok' (negatif) yapılır">Pik olmayanları negatif kapat (${neg.length})</button>` +
+      `<button data-bulk="ok" ${ok.length ? "" : "disabled"} title="Uyarısı olmayan (tüm ölçütleri geçen) kutular onaylanır; Excel'de 'toplu onay' yazar">Tüm ölçütleri geçenleri onayla (${ok.length})</button>` +
+      (state.bulkUndo ? `<button data-bulk="undo">Son toplu işlemi geri al</button>` : "") +
+      `<span class="note" style="font-style:normal">Geriye yalnız <b style="color:var(--warn-fg)">sarı</b> kutular kalır: onlara tek tek bakın (<kbd>Enter</kbd> onayla, <kbd>←</kbd><kbd>→</kbd> kutu, <kbd>↑</kbd><kbd>↓</kbd> madde).</span>`;
+    if (state.bulkConfirm) {
+      const k = state.bulkConfirm, list = bulkTargets(k);
+      h += `<div class="warnbox">${k === "neg" ? `${list.length} numunede <b>${esc(state.an)}</b> “pik yok” (negatif) olarak kapatılacak` : `${list.length} kutuda <b>${esc(state.an)}</b> onaylanacak (Excel'de “toplu onay” olarak işaretlenir)`}:<br>` +
+        `${esc(list.map(([sr]) => sr.file.sampleName).join(", "))}<br><button class="primary" data-bulk="yes">Evet, uygula</button> <button data-bulk="no">Vazgeç</button></div>`;
+    }
+    box.innerHTML = h;
+  }
+  $("bulkBox").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bulk]"); if (!b) return;
+    const k = b.dataset.bulk;
+    if (k === "neg" || k === "ok") { state.bulkConfirm = k; renderBulk(); return; }
+    if (k === "no") { state.bulkConfirm = null; renderBulk(); return; }
+    if (k === "undo") {
+      state.bulkUndo.forEach(([r, ma, rv, ba, bab]) => { r.markedAbsent = ma; r.reviewed = rv; r.bulkApproved = ba; r.bulkAbsent = bab; });
+      state.bulkUndo = null; C.refreshBatch(state.samples, state.settings); renderByAnalyte(); drawChart(); toast("Son toplu işlem geri alındı"); return;
+    }
+    if (k === "yes") {
+      const kind = state.bulkConfirm, list = bulkTargets(kind); state.bulkConfirm = null;
+      state.bulkUndo = list.map(([, r]) => [r, r.markedAbsent, r.reviewed, r.bulkApproved, r.bulkAbsent]);
+      list.forEach(([, r]) => { if (kind === "neg") { r.markedAbsent = true; r.bulkAbsent = true; } else { r.reviewed = true; r.bulkApproved = true; } });
+      C.refreshBatch(state.samples, state.settings);
+      renderByAnalyte(); drawChart(); renderMatrix();
+      toast(kind === "neg" ? `${list.length} kutu negatif kapatıldı` : `${list.length} kutu onaylandı`);
+    }
+  });
+
+  // Enter: onayla → bu maddede sıradaki kontrol bekleyen kutu; madde bitince sıradaki bekleyen maddeye geç
+  function approveNextAnalyte() {
+    const name = state.an, nav = navList(name), i = nav.indexOf(state.si);
+    const pend = (si) => needsReview(resOf(state.samples[si], name));
+    const next = [...nav.slice(i + 1), ...nav.slice(0, Math.max(0, i))].find(pend);
+    if (next !== undefined) { renderByAnalyte(); pickBox(next); renderMatrix(); return; }
+    const names = anNames(), j = names.indexOf(name);
+    const nextAn = [...names.slice(j + 1), ...names.slice(0, j)].find((n) => anStats(n).pending > 0);
+    if (nextAn) { toast(`${name} bitti → ${nextAn}`); selectAnalyte(nextAn, true); }
+    else { renderByAnalyte(); toast("Tüm maddeler kontrol edildi ✓"); }
+    renderMatrix();
+  }
+  function keyAnalyte(e) {
+    if (e.key === "Enter") { approveNext(); return true; }
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const nav = navList(state.an), i = nav.indexOf(state.si), j = i + (e.key === "ArrowRight" ? 1 : -1);
+      if (j >= 0 && j < nav.length) pickBox(nav[j]); return true;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const names = anNames(), j = names.indexOf(state.an) + (e.key === "ArrowDown" ? 1 : -1);
+      if (j >= 0 && j < names.length) selectAnalyte(names[j]); return true;
+    }
+    return false;
+  }
 
   // ------------------------------------------------------------- kalibrasyon
   const calSamples = () => state.samples.filter((sr) => sr.sampleType === "cal").sort((a, b) => (a.calConc ?? Infinity) - (b.calConc ?? Infinity));
@@ -1599,7 +1942,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     "Baz çizgisi", "Quant alan", "Quant yükseklik", "S/N", "Tailing (USP)", "Qual apeks RT", "Qual alan", "Qual yükseklik", "Oran bazı", "İyon oranı %",
     "Yükseklik oranı % (kontrol)",
     "Referans %", "Alt sınır %", "Üst sınır %", "Sapma % (göreli)", "İyon oranı kararı", "ISTD", "ISTD alan", "Alan/ISTD",
-    "Konsantrasyon", "Birim", "Seyreltme", "Kal. konsantrasyonu", "Kal. doğruluk %", "Eklenen kons. (spike)", "Geri kazanım %", "Entegrasyon", "Durum",
+    "Konsantrasyon", "Birim", "Seyreltme", "Kal. konsantrasyonu", "Kal. doğruluk %", "Eklenen kons. (spike)", "Geri kazanım %", "Entegrasyon", "Durum", "Onay",
     "Uyarılar", "LS RT", "LS başlangıç", "LS bitiş", "LS alan"];
   const rn = (v, d = 3) => (v === null || v === undefined || !isFinite(v) ? null : +(+v).toFixed(d));
   function xrow(sr, r) {
@@ -1613,7 +1956,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       a.istd, rn(r.istdArea, 0), abs ? null : rn(C.response(r), 5),
       abs ? null : rn(r.conc, 4), r.conc !== null ? state.settings.conc_unit || null : null, sr.sampleType !== "cal" ? sr.dilution || 1 : null,
       sr.sampleType === "cal" ? sr.calConc : null, rn(r.calAccuracy, 1), sr.sampleType === "qc" ? sr.spikeConc : null, rn(r.recovery, 1),
-      C.isManual(r) ? "Manuel" : "Otomatik", C.status(r),
+      C.isManual(r) ? "Manuel" : "Otomatik", C.status(r), approvalTxt(r),
       r.flags.filter((f) => f.level !== "bilgi").map((f) => f.message).join(" | "), lf("R. Time"), lf("Start Time"), lf("End Time"), lf("Area")];
   }
   $("exportBtn").addEventListener("click", async () => {
@@ -1670,6 +2013,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   renderAll();
   (async () => {
     await loadDefaultMethod();
+    if (lsGet("lcmseval.reviewMode") === "analyte") setMode("analyte");
   })();
 })();
 </script>

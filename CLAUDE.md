@@ -106,15 +106,21 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 eski Opioid+Benzo metodu tamamen kaldırıldı, testler Drug+NPS 0.5 ppb kalibratörüne taşındı: 42 geçti).
 Kullanıcı dosyaları **sohbete ek olarak** gönderebiliyor (`/root/.claude/uploads/<id>/...`); gelen TXT'yi
 `sample_data/drug_nps/` altına kopyala (testler `sample_data/drug_nps/0.5 ppb kalb_008.txt` bekler).
-**A. Madde odaklı inceleme ekranı — TASLAK HAZIR, kullanıcı görüşü bekleniyor:** `taslaklar/madde_odakli_taslak.html`
-(uydurma veri). Düzen: sol madde listesi (ISTD gruplu, "14/16" bulunan, "n ⚠" bekleyen, bitince ✓) | orta: seçili
-maddenin tüm numunelerdeki küçük pik kutuları (üstte kesikli çerçeveli kalibratörler = referans, sonra blank, QC,
-numuneler; aynı RT ekseni, beklenen RT kesikli; kutuda ad, kons., RT/oran/S/N, ölçüt dışı kırmızı; üst şerit rengi =
-durum) | sağ: büyük pik + değerlendirme kutuları + **toplu işlem** ("pik olmayanları negatif kapat", "tüm ölçütleri
-geçenleri onayla"); "Kontrol bekleyen" filtresi; Enter onay → sıradaki sarı, madde bitince sonraki maddeye geçer.
-Mevcut ekrana "Numuneye göre / Maddeye göre" düğmesiyle ikinci görünüm olarak eklenecek. Kullanıcıya sorulan, cevap
-bekleyen: (1) "geçenleri toplu onayla" laboratuvar kalite kurallarına uygun mu, yoksa yalnız "negatifleri kapat" mı;
-(2) kalibratörler hep üstte mi, tek satıra küçültülsün mü; (3) kutularda başka değer (ör. alan) istiyor mu.
+**A. Madde odaklı inceleme ekranı — PROGRAMA EKLENDİ (dal `claude/madde-odakli-inceleme`, PR bekliyor):**
+Taslak: `taslaklar/madde_odakli_taslak.html`. Uygulama yalnız `web/app.html` (çekirdek aynı; parity AYNI).
+Üstte "Numuneye göre / Maddeye göre" düğmesi (`setMode`, `lcmseval.reviewMode`). Maddeye göre: `#anCard` madde listesi
+(ISTD gruplu, "bulunan/numune", "n ⚠"/✓) | `#gridCard` küçük pik kutuları (`renderByAnalyte`, `boxHtml`, `drawBoxes`;
+kalibratörler üstte, varsayılan **tek satır**, "tümünü göster" ile açılır, `lcmseval.calOneRow`; filtre Tümü/Kontrol
+bekleyen/Pik olan/Pik yok, kalibratörlere uygulanmaz; y ölçeği en düşük kalibratör tepesinin %30'undan küçük değil) |
+sağda mevcut büyük pik + kalibrasyon + değerlendirme (**elle integrasyon burada**, sınır sürükleme aynı).
+Kullanıcı kararları (06.12.2026): kutularda ek değer yok, yalnız **ISTD alanı kalibratör ortalamasının %50'sinin
+altındaysa** kutuda "⚠ ISTD %x" (`ISTD_LOW_PCT`, yalnız arayüz). Toplu işlem (önerilen biçimde uygulandı, kullanıcı
+henüz açıkça teyit etmedi): "pik olmayanları negatif kapat" (kalibratör hariç; quant yok veya S/N < `min_sn_detect`)
+ve "tüm ölçütleri geçenleri onayla" (status Uygun); ikisi de listeli onay kutusu ister, son toplu işlem geri alınır;
+Excel "Sonuçlar"da yeni **Onay** sütunu (`approvalTxt`: toplu onay / toplu negatif / tek tek onay / analist: pik yok).
+Enter → maddede sıradaki bekleyen kutu, madde bitince sıradaki bekleyen madde; ←→ kutu, ↑↓ madde.
+Masaüstü (`gui.py`) sürümüne eklenmedi. Test: sentetik TXT'lerle Playwright (Türkçe adlı dosyalarda `setInputFiles`
+yol yerine buffer ver; yoksa sessizce atlanıyor).
 Önerilen diğer özellikler (kullanıcıya sunuldu, sıra: madde odaklı + toplu işlem önce): seri kabul paneli (kalibrasyon,
 QC, blank, ISTD tek bakışta), ISTD/taşınma uyarıları, Excel'de "yalnız pozitifler" özeti.
 0. **06.12.2026:** kullanıcının gönderdiği `0.5 ppb kalb_008.txt` (çıktı 30.11.26) incelendi: bölümler Header, File

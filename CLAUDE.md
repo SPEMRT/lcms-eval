@@ -101,6 +101,22 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 - Masaüstü sürümünde metot listesi, Kalibrasyon sekmesi, geri kazanım paneli yok (yalnız tarayıcıda).
 
 ## Sıradaki işler (kaldığımız yer)
+**Son durum (06.12.2026 akşamı):** PR #1–#4 birleştirildi ve yayında (çalışma düzeni = PR; tek ekran inceleme +
+☰ Diğer menüsü + sarı kalibrasyon şeridi; ISTD gruplaması; küçük eğride noktaya tıklayınca pik; `CONC_HIGH` yalnız bilgi;
+eski Opioid+Benzo metodu tamamen kaldırıldı, testler Drug+NPS 0.5 ppb kalibratörüne taşındı: 42 geçti).
+Kullanıcı dosyaları **sohbete ek olarak** gönderebiliyor (`/root/.claude/uploads/<id>/...`); gelen TXT'yi
+`sample_data/drug_nps/` altına kopyala (testler `sample_data/drug_nps/0.5 ppb kalb_008.txt` bekler).
+**A. Madde odaklı inceleme ekranı — TASLAK HAZIR, kullanıcı görüşü bekleniyor:** `taslaklar/madde_odakli_taslak.html`
+(uydurma veri). Düzen: sol madde listesi (ISTD gruplu, "14/16" bulunan, "n ⚠" bekleyen, bitince ✓) | orta: seçili
+maddenin tüm numunelerdeki küçük pik kutuları (üstte kesikli çerçeveli kalibratörler = referans, sonra blank, QC,
+numuneler; aynı RT ekseni, beklenen RT kesikli; kutuda ad, kons., RT/oran/S/N, ölçüt dışı kırmızı; üst şerit rengi =
+durum) | sağ: büyük pik + değerlendirme kutuları + **toplu işlem** ("pik olmayanları negatif kapat", "tüm ölçütleri
+geçenleri onayla"); "Kontrol bekleyen" filtresi; Enter onay → sıradaki sarı, madde bitince sonraki maddeye geçer.
+Mevcut ekrana "Numuneye göre / Maddeye göre" düğmesiyle ikinci görünüm olarak eklenecek. Kullanıcıya sorulan, cevap
+bekleyen: (1) "geçenleri toplu onayla" laboratuvar kalite kurallarına uygun mu, yoksa yalnız "negatifleri kapat" mı;
+(2) kalibratörler hep üstte mi, tek satıra küçültülsün mü; (3) kutularda başka değer (ör. alan) istiyor mu.
+Önerilen diğer özellikler (kullanıcıya sunuldu, sıra: madde odaklı + toplu işlem önce): seri kabul paneli (kalibrasyon,
+QC, blank, ISTD tek bakışta), ISTD/taşınma uyarıları, Excel'de "yalnız pozitifler" özeti.
 0. **06.12.2026:** kullanıcının gönderdiği `0.5 ppb kalb_008.txt` (çıktı 30.11.26) incelendi: bölümler Header, File
    Information, Sample Information (Sample Type 1:Standard, **Level 2**), Original Files (metot/batch yolu), MS Quantitative
    Results, MS Chromatogram — **girilen seviye konsantrasyonları yok** (yalnız hesaplanan Conc.). Kullanıcıdan Output Items

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LCMS Eval – madde odaklı inceleme taslağı</title>
+<style>
+:root {
+  --bg: #f3f5f8; --surface: #fff; --surface-2: #eef1f5; --fg: #18202c; --muted: #5a6577; --line: #d8dee7;
+  --quant: #1f6fb4; --qual: #d9730d; --sel: #c9dcf3;
+  --ok: #1d6b35; --ok-bg: #e4f3e8; --warn: #b07d00; --warn-bg: #fff1cf; --err: #b3261e; --err-bg: #fde0de; --abs: #9aa3af; --abs-bg: #eceef1; --appr: #164f86; --appr-bg: #dcebfb;
+  --sans: "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 13px/1.35 var(--sans); color: var(--fg); background: var(--bg); overflow: hidden; }
+.app { height: 100vh; display: grid; grid-template-rows: 46px auto minmax(0, 1fr); }
+.bar { display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; font-size: 15px; }
+.taslak { background: var(--warn-bg); color: #7a5200; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; padding: 5px 12px; }
+.seg button[aria-pressed="true"] { background: var(--quant); color: #fff; }
+.sp { flex: 1; }
+button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; color: var(--fg); }
+button:hover { background: var(--surface-2); }
+button.primary { background: var(--quant); border-color: var(--quant); color: #fff; }
+
+/* araç şeridi */
+.tools { display: flex; align-items: center; gap: 14px; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tools .h { font-size: 16px; font-weight: 700; }
+.tools .s { color: var(--muted); font-size: 12px; }
+.chips { display: flex; gap: 6px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; background: var(--surface); }
+.chip[aria-pressed="true"] { border-color: var(--quant); background: var(--sel); font-weight: 600; }
+.chip b { font-family: var(--mono); }
+
+.grid { display: grid; grid-template-columns: 220px minmax(0, 1fr) 360px; gap: 8px; padding: 8px; min-height: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.card-h { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 8px 10px 6px; display: flex; gap: 8px; }
+.card-h .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.scroll { overflow: auto; min-height: 0; flex: 1; }
+
+/* madde listesi */
+.cmp { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; padding: 5px 10px; cursor: pointer; border-top: 1px solid var(--surface-2); }
+.cmp:hover { background: var(--surface-2); }
+.cmp[aria-selected="true"] { background: var(--sel); }
+.cmp .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp .pos { font-family: var(--mono); font-size: 11px; color: var(--ok); }
+.cmp .rev { font-family: var(--mono); font-size: 11px; color: var(--warn); font-weight: 700; min-width: 26px; text-align: right; }
+.cmp .rev.z { color: var(--abs); font-weight: 400; }
+.grp { font-size: 11px; color: var(--muted); font-weight: 600; padding: 6px 10px 2px; background: var(--surface-2); }
+.cmp.done .nm::after { content: " ✓"; color: var(--ok); }
+
+/* pik ızgarası */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; padding: 6px 8px 10px; align-content: start; }
+.sec { grid-column: 1 / -1; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; padding: 6px 2px 0; display: flex; gap: 10px; }
+.sec .note { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.tile { border: 1px solid var(--line); border-top: 4px solid var(--abs); border-radius: 6px; padding: 4px 6px 5px; cursor: pointer; background: var(--surface); position: relative; }
+.tile:hover { box-shadow: 0 2px 8px rgba(0,0,0,.10); }
+.tile[aria-selected="true"] { outline: 2px solid var(--quant); outline-offset: 1px; }
+.tile.ok { border-top-color: var(--ok); } .tile.warn { border-top-color: #e0a100; background: #fffcf2; } .tile.err { border-top-color: var(--err); }
+.tile.abs { border-top-color: var(--abs); } .tile.appr { border-top-color: var(--appr); }
+.tile.abs svg { opacity: .55; }
+.tile .t1 { display: flex; justify-content: space-between; gap: 4px; font-size: 11.5px; }
+.tile .t1 .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .t1 .c { font-family: var(--mono); font-weight: 700; white-space: nowrap; }
+.tile svg { display: block; width: 100%; height: 62px; }
+.tile .t2 { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.tile .t2 .bad { color: var(--err); font-weight: 700; }
+.tile .badge { position: absolute; right: 5px; top: 22px; font-size: 10px; font-weight: 700; border-radius: 4px; padding: 0 4px; }
+.badge.ap { background: var(--appr-bg); color: var(--appr); } .badge.neg { background: var(--abs-bg); color: #4b5563; }
+.tile.ref { border-style: dashed; }
+
+/* sağ panel */
+.big { display: flex; flex-direction: column; min-height: 0; }
+.big .head { padding: 8px 12px 0; }
+.big .head .t { font-size: 15px; font-weight: 700; }
+.big .head .s { color: var(--muted); font-size: 12px; }
+.bigsvg { height: 230px; flex: none; position: relative; }
+.bigsvg svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.params { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px 10px; }
+.p { border: 1px solid var(--line); border-left: 4px solid var(--abs); border-radius: 6px; padding: 4px 8px; }
+.p .l { font-size: 11px; color: var(--muted); } .p .v { font: 700 16px var(--mono); } .p .d { font-size: 11px; color: var(--muted); }
+.p.ok { border-left-color: var(--ok); } .p.warn { border-left-color: #e0a100; } .p.err { border-left-color: var(--err); }
+.p.wide { grid-column: span 2; }
+.acts { display: flex; gap: 6px; padding: 4px 10px 10px; flex-wrap: wrap; }
+.acts .primary { margin-left: auto; }
+kbd { font: 11px var(--mono); border: 1px solid rgba(0,0,0,.25); border-radius: 3px; padding: 0 3px; }
+.primary kbd { border-color: rgba(255,255,255,.6); }
+.bulk { border-top: 1px solid var(--line); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.bulk .row { display: flex; gap: 6px; align-items: center; }
+.toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--fg); color: #fff; padding: 8px 14px; border-radius: 6px; display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <span class="brand">LCMS Eval</span>
+    <span class="taslak">TASLAK · madde odaklı inceleme · örnek veri</span>
+    <span class="seg" role="group" aria-label="İnceleme modu"><button>Numuneye göre</button><button aria-pressed="true">Maddeye göre</button></span>
+    <span class="sp"></span>
+    <button>Excel'e aktar</button><button>☰ Diğer</button>
+  </header>
+
+  <div class="tools">
+    <span class="h" id="cmpTitle"></span>
+    <span class="s" id="cmpSub"></span>
+    <span class="sp" style="flex:1"></span>
+    <span class="s">Göster:</span>
+    <div class="chips" id="filters"></div>
+  </div>
+
+  <main class="grid">
+    <section class="card" aria-label="Maddeler">
+      <div class="card-h">Maddeler <span class="r" title="kontrol bekleyen numune sayısı">⚠ bekleyen</span></div>
+      <div class="scroll" id="cmpList"></div>
+    </section>
+
+    <section class="card" aria-label="Tüm numunelerde pik">
+      <div class="card-h">Bu maddenin tüm numunelerdeki piki <span class="r">aynı RT ekseni · kesikli çizgi = beklenen RT · <kbd>←</kbd><kbd>→</kbd> gez</span></div>
+      <div class="scroll"><div class="tiles" id="tiles"></div></div>
+    </section>
+
+    <section class="card big" aria-label="Seçili pik">
+      <div class="head"><div class="t" id="bTitle"></div><div class="s" id="bSub"></div></div>
+      <div class="bigsvg"><svg id="bsvg"></svg></div>
+      <div class="params" id="bParams"></div>
+      <div class="acts">
+        <button>Otomatik</button><button id="bNeg">Pik yok</button>
+        <button class="primary" id="bOk">Onayla ve sonraki <kbd>Enter</kbd></button>
+      </div>
+      <div class="bulk">
+        <b style="color:var(--fg)">Bu madde için toplu işlem</b>
+        <div class="row"><button id="bulkNeg">Pik olmayanları "negatif" kapat</button><span id="nNeg"></span></div>
+        <div class="row"><button id="bulkOk">Tüm ölçütleri geçenleri onayla</button><span id="nOk"></span></div>
+        <div>Geriye yalnız <b style="color:var(--warn)">sarı</b> kutular kalır: onlara tek tek bakılır.</div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------------- uydurma örnek veri ----------------
+let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const CMPS = [
+  ["Amfetamin", 3.145, "Amfetamin D6"], ["Metamfetamin", 3.463, "Metamfetamin D5"], ["MDMA", 3.684, "MDMA-d5"], ["Ketamine", 4.487, "Ketamine-d4"],
+  ["Norketamine", 4.203, "Ketamine-d4"], ["Benzoilecgonine", 4.364, "Benzoilecgonine-d3"], ["Cocain", 4.712, "Cocaine-d3"], ["Cocaethylene", 5.153, "Cocaine-d3"],
+  ["Morfin", 2.649, "Morphine-d3"], ["Codeine", 3.51, "Morphine-d3"], ["Tramadol", 4.37, "Fentanyl-d5"], ["Fentanyl", 5.626, "Fentanyl-d5"],
+  ["Norfentanyl", 4.201, "Fentanyl-d5"], ["THC-COOH", 8.606, "THC-COOH D3"], ["MDMB-4en-PINACA", 8.79, "5F-MDMB-PICA-D5"], ["ADB-BUTINACA", 7.73, "5F-MDMB-PICA-D5"],
+].map(([name, rt, istd], i) => ({ name, rt, istd, ref: 20 + rnd() * 70, prev: [0.85, 0.8, 0.5, 0.4, 0.35, 0.9, 0.7, 0.3, 0.45, 0.4, 0.6, 0.15, 0.1, 0.55, 0.05, 0.08][i] }));
+const LEVELS = [0.5, 1, 2, 5, 10, 50];
+const SAMPLES = [
+  ...LEVELS.map((c) => ({ name: `Kal ${c} ppb`, type: "cal", conc: c })),
+  { name: "AS blank 1", type: "blank" }, { name: "AS blank 2", type: "blank" }, { name: "QC 5 ppb", type: "qc", conc: 5 },
+  ...["Ataköy giriş", "Ataköy çıkış", "Yenikapı giriş", "Yenikapı çıkış", "Tuzla giriş", "Tuzla çıkış", "Paşaköy giriş", "Paşaköy çıkış", "Baltalimanı giriş",
+    "Baltalimanı çıkış", "Ambarlı giriş", "Ambarlı çıkış", "Kadıköy giriş", "Kadıköy çıkış", "Büyükçekmece giriş", "Büyükçekmece çıkış"].map((n) => ({ name: n, type: "sample" })),
+];
+function mk(s, a) {
+  let present, conc;
+  if (s.type === "cal" || s.type === "qc") { present = true; conc = s.conc * (0.92 + rnd() * 0.16); }
+  else if (s.type === "blank") { present = rnd() < 0.04; conc = present ? 0.3 : null; }
+  else { present = rnd() < a.prev; conc = present ? +(0.2 + Math.pow(rnd(), 2.2) * 30).toFixed(2) : null; }
+  const height = present ? conc * 1800 + 300 : 0;
+  const odd = rnd();
+  const ratio = present ? a.ref * (1 + (rnd() - 0.5) * (odd < 0.12 ? 1.3 : 0.3)) : null;
+  const drt = (rnd() - 0.5) * (odd > 0.94 ? 0.32 : 0.03);
+  const sn = present ? Math.round(height / (35 + rnd() * 40)) : Math.round(rnd() * 2);
+  const rtOk = Math.abs(drt) <= 0.1, ratioOk = !present || Math.abs(ratio / a.ref - 1) <= 0.3, snOk = sn >= 10;
+  const st = !present ? "abs" : rtOk && ratioOk && snOk ? "ok" : "warn";
+  return { s, a, present, conc, height, ratio, drt, sn, rtOk, ratioOk, snOk, st, approved: false, neg: false, sigma: 0.02 + rnd() * 0.01, noise: 30 + rnd() * 30, seed: Math.floor(rnd() * 1e6) };
+}
+const R = CMPS.map((a) => SAMPLES.map((s) => mk(s, a)));
+
+const state = { ci: 6, filter: "all", sel: null };
+const $ = (id) => document.getElementById(id);
+const tstat = (r) => r.approved ? "appr" : r.neg ? "abs" : r.st;
+const pending = (rs) => rs.filter((r) => tstat(r) === "warn").length;
+
+// ---------------- madde listesi ----------------
+function renderCmps() {
+  const groups = {}; CMPS.forEach((a, i) => (groups[a.istd] = groups[a.istd] || []).push(i));
+  let h = "";
+  for (const [istd, idx] of Object.entries(groups)) {
+    h += `<div class="grp">${istd}</div>`;
+    idx.forEach((i) => {
+      const rs = R[i].filter((r) => r.s.type === "sample"), pos = rs.filter((r) => r.present && !r.neg).length, rev = pending(R[i]);
+      h += `<div class="cmp${rev ? "" : " done"}" data-i="${i}" aria-selected="${i === state.ci}"><span class="nm">${CMPS[i].name}</span><span class="pos" title="pik bulunan numune">${pos}/${rs.length}</span><span class="rev${rev ? "" : " z"}">${rev ? rev + " ⚠" : "–"}</span></div>`;
+    });
+  }
+  $("cmpList").innerHTML = h;
+  document.querySelectorAll(".cmp").forEach((el) => el.onclick = () => { state.ci = +el.dataset.i; state.sel = null; renderAll(); });
+}
+
+// ---------------- filtre çipleri ----------------
+const FILTERS = [["all", "Tümü"], ["warn", "Kontrol bekleyen"], ["pos", "Pik olan"], ["abs", "Pik yok"]];
+function renderFilters() {
+  const rs = R[state.ci], n = { all: rs.length, warn: pending(rs), pos: rs.filter((r) => r.present && !r.neg).length, abs: rs.filter((r) => !r.present || r.neg).length };
+  $("filters").innerHTML = FILTERS.map(([k, l]) => `<span class="chip" data-f="${k}" aria-pressed="${state.filter === k}">${l} <b>${n[k]}</b></span>`).join("");
+  document.querySelectorAll(".chip").forEach((el) => el.onclick = () => { state.filter = el.dataset.f; renderAll(); });
+}
+const pass = (r) => state.filter === "all" || (state.filter === "warn" && tstat(r) === "warn") || (state.filter === "pos" && r.present && !r.neg) || (state.filter === "abs" && (!r.present || r.neg));
+
+// ---------------- küçük pikler ----------------
+function trace(r, x0, x1, N) {
+  let s2 = r.seed; const nz = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647 - 0.5; };
+  const c = r.a.rt + r.drt, xs = [], qu = [], ql = [];
+  for (let i = 0; i < N; i++) {
+    const x = x0 + (x1 - x0) * i / (N - 1), g = r.present ? Math.exp(-0.5 * ((x - c) / r.sigma) ** 2) : 0;
+    xs.push(x); qu.push(80 + r.noise * nz() + r.height * g); ql.push(60 + r.noise * 0.7 * nz() + (r.present ? r.height * r.ratio / 100 * g : 0));
+  }
+  return { xs, qu, ql, c };
+}
+function svgPeak(r, W, H, big) {
+  const x0 = r.a.rt - (big ? 0.3 : 0.22), x1 = r.a.rt + (big ? 0.3 : 0.22), N = big ? 200 : 70;
+  const t = trace(r, x0, x1, N), ymax = Math.max(...t.qu, ...t.ql, big ? 1 : 400) * 1.08;
+  const P = big ? { l: 50, r: 10, t: 10, b: 26 } : { l: 2, r: 2, t: 3, b: 2 };
+  const X = (x) => P.l + (x - x0) / (x1 - x0) * (W - P.l - P.r), Y = (y) => H - P.b - y / ymax * (H - P.t - P.b);
+  const path = (arr) => arr.map((v, i) => (i ? "L" : "M") + X(t.xs[i]).toFixed(1) + "," + Y(v).toFixed(1)).join("");
+  let g = "";
+  if (big) {
+    for (let k = 0; k <= 4; k++) { const y = ymax / 1.08 * k / 4; g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="#e8ecf1"/><text x="${P.l - 5}" y="${Y(y) + 4}" text-anchor="end" font-size="10" fill="#5a6577">${y >= 1000 ? (y / 1000).toFixed(1) + "k" : Math.round(y)}</text>`; }
+    for (let x = Math.ceil(x0 * 10) / 10; x <= x1; x += 0.1) g += `<text x="${X(x)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#5a6577">${x.toFixed(1)}</text>`;
+  }
+  g += `<line x1="${X(r.a.rt)}" x2="${X(r.a.rt)}" y1="${P.t}" y2="${H - P.b}" stroke="#888" stroke-dasharray="3 3"/>`;
+  if (r.present && !r.neg) {
+    const b0 = t.c - 3 * r.sigma, b1 = t.c + 3 * r.sigma, idx = t.xs.map((x, i) => i).filter((i) => t.xs[i] >= b0 && t.xs[i] <= b1);
+    if (idx.length > 1) {
+      const a = idx[0], z = idx[idx.length - 1];
+      g += `<path d="${idx.map((i, k) => (k ? "L" : "M") + X(t.xs[i]).toFixed(1) + "," + Y(t.qu[i]).toFixed(1)).join("")}L${X(t.xs[z])},${Y(t.qu[z])}L${X(t.xs[a])},${Y(t.qu[a])}Z" fill="rgba(31,111,180,.2)"/>`;
+      if (big) [b0, b1].forEach((b) => (g += `<line x1="${X(b)}" x2="${X(b)}" y1="${P.t}" y2="${H - P.b}" stroke="#1f6fb4" stroke-width="2"/>`));
+    }
+  }
+  g += `<path d="${path(t.ql)}" fill="none" stroke="#d9730d" stroke-width="${big ? 1.4 : 1}"/><path d="${path(t.qu)}" fill="none" stroke="#1f6fb4" stroke-width="${big ? 1.8 : 1.2}"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg>`;
+}
+const SEC = [["cal", "Kalibratörler", "referans: pik şekli ve RT böyle olmalı"], ["blank", "Blank", "burada pik olmamalı"], ["qc", "QC / spike", ""], ["sample", "Numuneler", ""]];
+function renderTiles() {
+  const rs = R[state.ci];
+  if (!state.sel || !rs.includes(state.sel)) state.sel = rs.find((r) => r.s.type === "sample" && tstat(r) === "warn") || rs.find((r) => r.s.type === "sample") || rs[0];
+  let h = "";
+  for (const [type, title, note] of SEC) {
+    const list = rs.filter((r) => r.s.type === type && (type === "cal" || pass(r)));
+    if (!list.length) continue;
+    h += `<div class="sec">${title}<span class="note">${note}</span></div>`;
+    list.forEach((r) => {
+      const st = tstat(r), i = rs.indexOf(r);
+      const conc = r.present && !r.neg ? r.conc.toFixed(2) : "–";
+      const badge = r.approved ? '<span class="badge ap">onaylı</span>' : r.neg ? '<span class="badge neg">negatif</span>' : "";
+      h += `<div class="tile ${st}${type === "cal" ? " ref" : ""}" data-i="${i}" aria-selected="${r === state.sel}" title="${r.s.name}">
+        <div class="t1"><span class="nm">${r.s.name}</span><span class="c">${conc}</span></div>${badge}
+        ${svgPeak(r, 160, 62, false)}
+        <div class="t2"><span class="${r.present && !r.rtOk ? "bad" : ""}">RT ${r.present ? (r.a.rt + r.drt).toFixed(2) : "–"}</span><span class="${r.present && !r.ratioOk ? "bad" : ""}">oran ${r.present ? r.ratio.toFixed(0) : "–"}</span><span class="${r.present && !r.snOk ? "bad" : ""}">S/N ${r.sn}</span></div></div>`;
+    });
+  }
+  $("tiles").innerHTML = h;
+  document.querySelectorAll(".tile").forEach((el) => el.onclick = () => { state.sel = rs[+el.dataset.i]; renderTiles(); renderBig(); });
+}
+
+// ---------------- büyük pik + değerlendirme ----------------
+function renderBig() {
+  const r = state.sel, a = r.a, box = $("bsvg").parentNode;
+  $("bTitle").textContent = `${a.name} · ${r.s.name}`;
+  $("bSub").textContent = `beklenen RT ${a.rt.toFixed(3)} dk · ISTD: ${a.istd}`;
+  $("bsvg").outerHTML = `<svg id="bsvg"></svg>`;
+  box.innerHTML = svgPeak(r, box.clientWidth, box.clientHeight, true).replace("<svg", '<svg id="bsvg"');
+  const p = r.present && !r.neg, lo = a.ref * 0.7, hi = a.ref * 1.3;
+  const bx = (cls, l, v, d, w) => `<div class="p ${cls}${w ? " wide" : ""}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  $("bParams").innerHTML =
+    bx(p ? "ok" : "", "Konsantrasyon", p ? r.conc.toFixed(2) + " ppb" : "–", p ? (r.conc > 50 ? "aralığın üstünde (bilgi)" : "kalibrasyon aralığında (0.5–50)") : "pik yok", true) +
+    bx(!p ? "" : r.rtOk ? "ok" : "err", "RT", p ? (a.rt + r.drt).toFixed(3) : "–", p ? `Δ ${(r.drt >= 0 ? "+" : "") + r.drt.toFixed(3)} · ±0.10` : "") +
+    bx(!p ? "" : r.ratioOk ? "ok" : "err", "İyon oranı %", p ? r.ratio.toFixed(1) : "–", `kabul ${lo.toFixed(1)}–${hi.toFixed(1)}`) +
+    bx(!p ? "" : r.snOk ? "ok" : "warn", "S/N", r.sn, "LOQ ≥ 10") +
+    bx(p ? "ok" : "", "Alan / ISTD", p ? (r.conc * 0.12).toFixed(3) : "–", "ISTD alanı normal");
+  const rs = R[state.ci];
+  $("nNeg").textContent = rs.filter((x) => !x.present && !x.neg).length + " numune";
+  $("nOk").textContent = rs.filter((x) => x.st === "ok" && !x.approved).length + " numune";
+}
+
+function renderAll() {
+  const a = CMPS[state.ci], rs = R[state.ci];
+  $("cmpTitle").textContent = a.name;
+  $("cmpSub").textContent = `ISTD ${a.istd} · beklenen RT ${a.rt.toFixed(3)} dk · ${rs.filter((r) => r.s.type === "sample" && r.present && !r.neg).length} numunede pik · ${pending(rs)} kontrol bekliyor`;
+  renderCmps(); renderFilters(); renderTiles(); renderBig();
+}
+function toast(m) { const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), 2500); }
+function next() {
+  const rs = R[state.ci].filter((r) => tstat(r) === "warn");
+  if (rs.length) state.sel = rs[0];
+  else { const i = CMPS.findIndex((_, k) => pending(R[k]) > 0); if (i >= 0) { state.ci = i; state.sel = null; toast("Madde bitti → " + CMPS[i].name); } else toast("Tüm maddeler incelendi"); }
+}
+$("bOk").onclick = () => { state.sel.approved = true; next(); renderAll(); };
+$("bNeg").onclick = () => { state.sel.neg = true; state.sel.approved = false; next(); renderAll(); };
+$("bulkNeg").onclick = () => { let n = 0; R[state.ci].forEach((r) => { if (!r.present && !r.neg) { r.neg = true; n++; } }); toast(n + " numune negatif kapatıldı"); renderAll(); };
+$("bulkOk").onclick = () => { let n = 0; R[state.ci].forEach((r) => { if (r.st === "ok" && !r.approved) { r.approved = true; n++; } }); toast(n + " pik onaylandı"); renderAll(); };
+document.addEventListener("keydown", (e) => {
+  const rs = R[state.ci].filter((r) => r.s.type === "cal" || pass(r)), i = rs.indexOf(state.sel);
+  if (e.key === "Enter") { e.preventDefault(); $("bOk").click(); }
+  else if (e.key === "ArrowRight" && i + 1 < rs.length) { state.sel = rs[i + 1]; renderTiles(); renderBig(); }
+  else if (e.key === "ArrowLeft" && i > 0) { state.sel = rs[i - 1]; renderTiles(); renderBig(); }
+});
+new ResizeObserver(() => renderBig()).observe(document.querySelector(".bigsvg"));
+renderAll();
+</script>
+</body>
+</html>

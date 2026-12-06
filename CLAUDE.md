@@ -33,7 +33,9 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   (Kalibratör konsantrasyonları, Kalibrasyon eğrileri, Seri özeti, Ayrıntılı sonuç tablosu = eski 19 sütun, Metot,
   Metot TXT/CSV, Ayarlar, Kullanım); `Esc` ana ekrana döner. Üstte **sarı şerit** (`renderCalWarn`): konsantrasyonu
   girilmemiş kalibratör, < `cal_min_points` seviye, bekleyen öneri (katsayı / 1/x). Numune tipi/seyreltme/spike:
-  Numuneler kartının altındaki "Seçili numune ayarları". Bu değişiklik yalnız `app.html`; çekirdek aynı. `python build_web.py` → `docs/index.html`, `docs/core.js`, `docs/metot_taslak.csv`.
+  Numuneler kartının altındaki "Seçili numune ayarları". Bu değişiklik yalnız `app.html`; çekirdek aynı.
+  Madde listesi varsayılan **iç standarda göre gruplu** (ISTD gri başlık satırı + girintili maddeler; `lcmseval.groupIstd`).
+  Küçük kalibrasyon grafiğinde **noktaya tıklama** o kalibratörün pikini açar (`openPeak`), "← numuneye dön" ile geri. `python build_web.py` → `docs/index.html`, `docs/core.js`, `docs/metot_taslak.csv`.
 - **Kural: Python ve JS çekirdeği birebir aynı sonucu vermeli.** Çekirdekte her değişiklik iki tarafa da yapılır ve
   `python tools/parity_check.py` ile doğrulanır ("SONUÇ: AYNI" olmalı). Testler: `python -m pytest -q tests`.
 - Metot dosyaları (ikisi de sitede hazır gelir, `app.html` içindeki `BUILTIN` listesi):
@@ -87,7 +89,8 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   (veya spike'lı matriks ortalaması `spike_mean`, veya sabit); göreli tolerans ±%30 (kademeli 2002/657/EC seçilebilir);
   PASS/FAIL/NA. Tek kalibratörde "karar anlamlı değil" notu.
 - **Kalibrasyon:** doğrusal (ikinci derece seçilebilir), ağırlıksız (1/x, 1/x²); doğruluk ±%15 (en düşükte ±%20),
-  R² ≥ 0.99, ≥ 5 nokta. Numune konsantrasyonu × seyreltme.
+  R² ≥ 0.99, ≥ 5 nokta. Numune konsantrasyonu × seyreltme. Kalibrasyon aralığı dışı (`CONC_HIGH`, `CONC_LOW`) yalnız
+  **bilgi**: "Kontrol et" yapmaz, sarı vermez (kullanıcı kararı 06.12.2026; iki çekirdekte).
 - **Geri kazanım:** QC/Spike: (bulunan − blank matriks ortalaması) / eklenen × 100, kabul %70–120.
 - Numune tipi/seviye dosya adından tahmin edilir (kal/kalb/cal/std → kalibratör; spike/qc → QC; blank/boş → blank).
 

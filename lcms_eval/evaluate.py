@@ -608,7 +608,7 @@ def apply_calibration(samples: list[SampleResult], s: Settings) -> dict[str, cal
             r.conc = c * sr.dilution if c is not None else None
             unit = f" {s.conc_unit}" if s.conc_unit else ""
             if c is not None and c > curve.xmax * (1 + 1e-9):
-                r.flags.append(Flag(WARN, "CONC_HIGH", f"Kalibrasyon aralığının üstünde (en yüksek kalibratör "
+                r.flags.append(Flag(INFO, "CONC_HIGH", f"Kalibrasyon aralığının üstünde (en yüksek kalibratör "
                                                        f"{curve.xmax:g}{unit}); seyreltip tekrar analiz edin."))
             elif c is not None and c < curve.xmin * (1 - 1e-9):
                 r.flags.append(Flag(INFO, "CONC_LOW", f"En düşük kalibratörün (LLOQ {curve.xmin:g}{unit}) altında."))

@@ -863,7 +863,7 @@
         }
         r.conc = c !== null ? c * (sr.dilution || 1) : null;
         const unit = s.conc_unit ? " " + s.conc_unit : "";
-        if (c !== null && c > curve.xmax * (1 + 1e-9)) r.flags.push({ level: WARN, code: "CONC_HIGH", message: `Kalibrasyon aralığının üstünde (en yüksek kalibratör ${gnum(curve.xmax)}${unit}); seyreltip tekrar analiz edin.` });
+        if (c !== null && c > curve.xmax * (1 + 1e-9)) r.flags.push({ level: INFO, code: "CONC_HIGH", message: `Kalibrasyon aralığının üstünde (en yüksek kalibratör ${gnum(curve.xmax)}${unit}); seyreltip tekrar analiz edin.` });
         else if (c !== null && c < curve.xmin * (1 - 1e-9)) r.flags.push({ level: INFO, code: "CONC_LOW", message: `En düşük kalibratörün (LLOQ ${gnum(curve.xmin)}${unit}) altında.` });
         if (curve.r2 !== null && curve.r2 < s.cal_min_r2) r.flags.push({ level: WARN, code: "CAL_R2", message: `Kalibrasyon eğrisi R² ${curve.r2.toFixed(4)} (< ${s.cal_min_r2}).` });
         if (curve.n < s.cal_min_points) r.flags.push({ level: WARN, code: "CAL_FEW", message: `Eğri ${curve.n} noktadan kuruldu (< ${s.cal_min_points}).` });

@@ -110,7 +110,10 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 
 ## Çalışma düzeni
 - Değişiklik sonrası: `python -m pytest -q tests` → `python tools/parity_check.py` → `python build_web.py` →
-  (gerekirse Playwright ile tarayıcıda dene) → commit (Türkçe mesaj) → `git push origin main` → Pages yayınını kontrol et
-  (`gh api repos/SPEMRT/lcms-eval/actions/runs`).
+  (gerekirse Playwright ile tarayıcıda dene) → commit (Türkçe mesaj) → **ayrı dala push + çekme isteği (PR)**.
+- **`main`'e doğrudan push yapma** (kullanıcı kararı, 06.12.2026). Her değişiklik `claude/<konu>` dalında, Türkçe
+  başlık/açıklamalı bir PR olarak açılır; kullanıcıya PR bağlantısı verilir. Açıklamada sade dille: ne değişti, neden,
+  test/parity sonucu, sitede nasıl görüleceği. Kullanıcı GitHub'da "Merge pull request" ile onaylar; birleştirme sonrası
+  Pages yayınını kontrol et (`gh api repos/SPEMRT/lcms-eval/actions/runs`) ve Ctrl+F5 dedirt.
 - Tarayıcı testi: `docs/` içeriğini geçici bir klasöre kopyala, `python -m http.server`, Playwright ile aç.
   cdnjs bu ortamda engelli olabilir: SheetJS'i `npm pack xlsx@0.18.5` ile alıp `page.route` ile sun.

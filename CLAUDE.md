@@ -94,7 +94,15 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   R² ≥ 0.99, ≥ 5 nokta. Numune konsantrasyonu × seyreltme. Kalibrasyon aralığı dışı (`CONC_HIGH`, `CONC_LOW`) yalnız
   **bilgi**: "Kontrol et" yapmaz, sarı vermez (kullanıcı kararı 06.12.2026; iki çekirdekte).
 - **Geri kazanım:** QC/Spike: (bulunan − blank matriks ortalaması) / eklenen × 100, kabul %70–120.
-- Numune tipi/seviye dosya adından tahmin edilir (kal/kalb/cal/std → kalibratör; spike/qc → QC; blank/boş → blank).
+- **Numune tipi dosya adından tahmin EDİLMEZ (tarayıcı, kullanıcı kararı 08.12.2026):** "1 · Kalibratör yükle" =
+  kalibratör (LS "Unknown" olanlar yine numune), "2 · Numune yükle"/sürükle-bırak = hep numune. Blank/QC/kalibratörü kullanıcı
+  ☰ Diğer → **Numune tipleri** sayfasında verir (`renderTypes`, `setType`; kutucuk + Shift ile çoklu seçim, "… yap"
+  düğmeleri; kal./spike kons. boşsa addaki değer öneri olarak yazılır). Yüklemeden sonra sarı şeritte hatırlatma
+  (`state.typesPending`). Çekirdekteki `guessSampleType`/`guess_sample_type` parity/testler için duruyor; app.html
+  yükleme sonrası tipi ezer. Masaüstü (`gui.py`) hâlâ tahmin ediyor.
+- **Pik grafiği:** yalnız programın integrasyonu (düz mavi, sürüklenebilir) + noktalı beklenen RT. LabSolutions sınırları
+  (mor kesikli) yalnız "LabSolutions sınırları" kutucuğuyla (varsayılan kapalı, `lcmseval.showLs`). Kullanıcı
+  başta maviyi LS, kesikliyi program sanmıştı; açıklandı.
 
 ## Açık konular
 - Birden fazla qualifier çekirdekte desteklenir ama metot/arayüz tek qualifier.
@@ -106,7 +114,7 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
 eski Opioid+Benzo metodu tamamen kaldırıldı, testler Drug+NPS 0.5 ppb kalibratörüne taşındı: 42 geçti).
 Kullanıcı dosyaları **sohbete ek olarak** gönderebiliyor (`/root/.claude/uploads/<id>/...`); gelen TXT'yi
 `sample_data/drug_nps/` altına kopyala (testler `sample_data/drug_nps/0.5 ppb kalb_008.txt` bekler).
-**A. Madde odaklı inceleme ekranı — PROGRAMA EKLENDİ (dal `claude/madde-odakli-inceleme`, PR bekliyor):**
+**A. Madde odaklı inceleme ekranı — YAYINDA (PR #6, #7 birleşti):**
 Taslak: `taslaklar/madde_odakli_taslak.html`. Uygulama yalnız `web/app.html` (çekirdek aynı; parity AYNI).
 Üstte "Numuneye göre / Maddeye göre" düğmesi (`setMode`, `lcmseval.reviewMode`). Maddeye göre: `#anCard` madde listesi
 (ISTD gruplu, "bulunan/numune", "n ⚠"/✓) | `#gridCard` küçük pik kutuları (`renderByAnalyte`, `boxHtml`, `drawBoxes`;
@@ -119,6 +127,8 @@ henüz açıkça teyit etmedi): "pik olmayanları negatif kapat" (kalibratör ha
 ve "tüm ölçütleri geçenleri onayla" (status Uygun); ikisi de listeli onay kutusu ister, son toplu işlem geri alınır;
 Excel "Sonuçlar"da yeni **Onay** sütunu (`approvalTxt`: toplu onay / toplu negatif / tek tek onay / analist: pik yok).
 Enter → maddede sıradaki bekleyen kutu, madde bitince sıradaki bekleyen madde; ←→ kutu, ↑↓ madde.
+**08.12.2026:** kutularda sol üstte işaret kutucuğu (`state.checked`, `toggleCheck`, Boşluk tuşu); alt çubukta
+"İşaretli n kutu: Pik yok / tanımlanmadı · Onayla · İşaretleri kaldır" (geri alınabilir; Excel Onay = toplu negatif / toplu onay).
 Masaüstü (`gui.py`) sürümüne eklenmedi. Test: sentetik TXT'lerle Playwright (Türkçe adlı dosyalarda `setInputFiles`
 yol yerine buffer ver; yoksa sessizce atlanıyor).
 Önerilen diğer özellikler (kullanıcıya sunuldu, sıra: madde odaklı + toplu işlem önce): seri kabul paneli (kalibrasyon,

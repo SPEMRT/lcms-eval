@@ -98,7 +98,7 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   (veya spike'lı matriks ortalaması `spike_mean`, veya sabit); göreli tolerans ±%30 (kademeli 2002/657/EC seçilebilir);
   PASS/FAIL/NA. Tek kalibratörde "karar anlamlı değil" notu.
 - **Kalibrasyon:** doğrusal (ikinci derece seçilebilir), ağırlıksız (1/x, 1/x²); doğruluk ±%15 (en düşükte ±%20),
-  R² ≥ 0.99, ≥ 5 nokta. Numune konsantrasyonu × seyreltme. Kalibrasyon aralığı dışı (`CONC_HIGH`, `CONC_LOW`) yalnız
+  R² ≥ 0.98 (08.12.2026 kullanıcı isteğiyle 0.99 → 0.98; tarayıcıda eski kayıtlı 0.99 `_v` 3→4 geçişinde 0.98 olur), ≥ 5 nokta. Numune konsantrasyonu × seyreltme. Kalibrasyon aralığı dışı (`CONC_HIGH`, `CONC_LOW`) yalnız
   **bilgi**: "Kontrol et" yapmaz, sarı vermez (kullanıcı kararı 06.12.2026; iki çekirdekte).
 - **Geri kazanım:** QC/Spike: (bulunan − blank matriks ortalaması) / eklenen × 100, kabul %70–120.
 - **Numune tipi dosya adından tahmin EDİLMEZ (tarayıcı, kullanıcı kararı 08.12.2026):** "1 · Kalibratör yükle" =

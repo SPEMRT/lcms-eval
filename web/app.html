@@ -541,7 +541,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   const STATUS_CLASS = { "Uygun": "st-ok", "Onaylandı": "st-appr", "Onaylandı (uyarılı)": "st-appr", "Kontrol et": "st-warn", "Pik bulunamadı": "st-err", "Pik yok (analist)": "st-abs" };
   const fmtConc = (v) => (v === null || v === undefined || !isFinite(v) ? "" : Math.abs(v) >= 100 ? v.toFixed(1) : String(+v.toPrecision(4)));
   const unitTxt = () => (state.settings.conc_unit ? " " + state.settings.conc_unit : "");
-  function persistSettings() { lsSet("lcmseval.settings", JSON.stringify(Object.assign({ _v: 3 }, state.settings))); }
+  function persistSettings() { lsSet("lcmseval.settings", JSON.stringify(Object.assign({ _v: 4 }, state.settings))); }
   const decPill = (r) => { const d = C.ionDecision(r); return d ? `<span class="dec dec-${d}">${d}</span>` : ""; };
   const rangeTxt = (r) => { const j = r.ion; return j && j.low !== null ? `${j.low.toFixed(1)}–${j.high.toFixed(1)} <span class="tol">±${Math.round(j.tolerance * 100)}</span>` : ""; };
   const devTxt = (r) => { const j = r.ion; return j && j.deviation !== null ? (j.deviation >= 0 ? "+" : "") + j.deviation.toFixed(1) : ""; };
@@ -2194,7 +2194,10 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   });
 
   // ---------------------------------------------------------------- başlat
-  try { const s = JSON.parse(lsGet("lcmseval.settings") || "null"); if (s && s._v === 3) { delete s._v; for (const k of Object.keys(ALL_DEFAULTS)) if (k in s) state.settings[k] = s[k]; } } catch (e) { /* varsayılan */ }
+  try { const s = JSON.parse(lsGet("lcmseval.settings") || "null"); if (s && (s._v === 3 || s._v === 4)) {
+    // _v 3 → 4: R² eşiği varsayılanı 0.99 → 0.98 (kullanıcı isteği 08.12.2026); eski kayıtlı 0.99 yeni varsayılana çekilir
+    if (s._v === 3 && s.cal_min_r2 === 0.99) s.cal_min_r2 = 0.98;
+    delete s._v; for (const k of Object.keys(ALL_DEFAULTS)) if (k in s) state.settings[k] = s[k]; } } catch (e) { /* varsayılan */ }
   renderSettings();
   renderAll();
   (async () => {

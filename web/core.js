@@ -420,7 +420,7 @@
     max_background_ratio: 1.0,
     ratio_tolerance_pct: 30, ratio_tolerance_mode: "fixed", ratio_basis: "area", ratio_reference_mode: "calibrator_mean",
     ratio_rsd_warn_pct: 20, qualifier_rule: "all",
-    cal_model: "linear", cal_weighting: "none", cal_accuracy_pct: 15, cal_accuracy_lloq_pct: 20, cal_min_r2: 0.99,
+    cal_model: "linear", cal_weighting: "none", cal_accuracy_pct: 15, cal_accuracy_lloq_pct: 20, cal_min_r2: 0.98,
     cal_min_points: 5, conc_unit: "", recovery_min_pct: 70, recovery_max_pct: 120, recovery_subtract_blank: true,
   });
   function integrationParams(a, s) {

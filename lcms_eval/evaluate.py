@@ -59,7 +59,7 @@ class Settings:
     cal_weighting: str = "none"         # none | 1/x | 1/x2
     cal_accuracy_pct: float = 15.0      # kalibratör geri hesaplama sınırı (±%)
     cal_accuracy_lloq_pct: float = 20.0  # en düşük kalibratörde sınır (±%)
-    cal_min_r2: float = 0.99
+    cal_min_r2: float = 0.98
     cal_min_points: int = 5
     conc_unit: str = ""
     # --- geri kazanım (QC / spike) ---

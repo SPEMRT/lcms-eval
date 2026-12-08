@@ -109,7 +109,8 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   yükleme sonrası tipi ezer. Masaüstü (`gui.py`) hâlâ tahmin ediyor.
 - **Pik grafiği:** yalnız programın integrasyonu (düz mavi, sürüklenebilir) + noktalı beklenen RT. LabSolutions sınırları
   (mor kesikli) yalnız "LabSolutions sınırları" kutucuğuyla (varsayılan kapalı, `lcmseval.showLs`). Kullanıcı
-  başta maviyi LS, kesikliyi program sanmıştı; açıklandı.
+  başta maviyi LS, kesikliyi program sanmıştı; açıklandı. "Sınırlar LabSolutions'tan farklı" (`LS_BOUNDS`, zaten bilgi düzeyi) değerlendirme
+  listesinde gösterilmiyor (kullanıcı isteği 08.12.2026; yalnız app.html filtresi, çekirdek aynı).
 
 ## Açık konular
 - Birden fazla qualifier çekirdekte desteklenir ama metot/arayüz tek qualifier.

@@ -1084,7 +1084,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const j = $("jumpIstd"); if (j) j.onclick = () => { const ir = r.istdResult; if (!visibleResults().includes(ir)) { state.hideIstd = false; $("showIstd").checked = true; state.onlyReview = false; $("onlyReview").checked = false; state.cur = ir; renderTable(); } selectResult(ir, true); };
     const st = C.status(r);
     $("evalStatus").innerHTML = `<span class="pill ${STATUS_CLASS[st]}">${esc(st)}</span>${C.isManual(r) ? ' <span class="pill st-abs">manuel</span>' : ""}`;
-    $("flagList").innerHTML = r.flags.map((f) => `<div class="flag-${f.level}">• ${esc(f.message)}</div>`).join("") +
+    // "Sınırlar LabSolutions'tan farklı" notu listede gösterilmez (kullanıcı kararı 08.12.2026; LS sınırları "Ayrıntılar"da ve kutucukla grafikte)
+    $("flagList").innerHTML = r.flags.filter((f) => f.code !== "LS_BOUNDS").map((f) => `<div class="flag-${f.level}">• ${esc(f.message)}</div>`).join("") +
       (a.notes ? `<div class="note">Metot notu: ${esc(a.notes)}</div>` : "");
   }
 

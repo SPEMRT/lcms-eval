@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Taslak: Çalışmayı kaydet / aç</title>
+<style>
+:root { --bg: #f3f5f8; --surface: #fff; --surface-2: #eef1f5; --fg: #18202c; --muted: #5a6577; --line: #d8dee7;
+  --quant: #1f6fb4; --ok-bg: #e4f3e8; --ok-fg: #1d6b35; --warn-bg: #fff1cf; --warn-fg: #7a5200; --err-fg: #9b1c14;
+  --sans: "Segoe UI", system-ui, sans-serif; --mono: Consolas, ui-monospace, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; padding: 18px; }
+h1 { font-size: 18px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 0 0 10px; }
+.lead { color: var(--muted); margin: 0 0 18px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.num { display: inline-block; background: var(--quant); color: #fff; border-radius: 50%; width: 22px; height: 22px; text-align: center; line-height: 22px; font-size: 12px; margin-right: 6px; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 17px; margin-right: 6px; }
+button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 6px 11px; }
+button.primary { background: var(--quant); border-color: var(--quant); color: #fff; }
+button.new { outline: 3px solid #f2b705; outline-offset: 1px; }
+.seg { display: inline-flex; } .seg button { border-radius: 0; } .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; background: var(--quant); color: #fff; }
+.chip { font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; padding: 3px 9px; }
+.dirty { font-size: 12px; color: var(--warn-fg); background: var(--warn-bg); border-radius: 12px; padding: 3px 9px; font-weight: 600; }
+.sp { flex: 1; }
+.note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.callout { font-size: 12px; color: #6b4e00; background: #fff6d6; border: 1px solid #f2d27a; border-radius: 6px; padding: 2px 7px; }
+.toast { display: inline-block; background: #18202c; color: #fff; border-radius: 8px; padding: 9px 14px; font-size: 13px; }
+.dlg { max-width: 640px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 16px 18px; }
+.dlg h3 { margin: 0 0 10px; font-size: 15px; }
+.dlg table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 13px; }
+.dlg td { padding: 4px 6px; border-bottom: 1px solid var(--surface-2); } .dlg td:first-child { color: var(--muted); width: 42%; }
+.warn { background: var(--warn-bg); color: var(--warn-fg); border-radius: 6px; padding: 8px 10px; font-size: 13px; margin-bottom: 12px; }
+.row { display: flex; gap: 8px; justify-content: flex-end; }
+.file { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 13px; background: var(--surface-2); border-radius: 6px; padding: 8px 10px; }
+ul { margin: 6px 0 0 18px; padding: 0; } li { margin: 3px 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.browser { max-width: 460px; border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 14px 16px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.q { background: #eef5fd; border: 1px solid #c4dbf3; border-radius: 8px; padding: 10px 14px; }
+</style>
+</head>
+<body>
+<h1>Taslak: Çalışmayı kaydet / aç</h1>
+<p class="lead">Amaç: 100 TXT'yi her seferinde yeniden yüklemek yerine, tüm çalışmayı (dosyalar + kararlarınız) <b>tek bir dosya</b> olarak bilgisayarınıza kaydetmek ve sonra o tek dosyayla açmak. Sarı çerçeveli yerler yeni.</p>
+
+<div class="step">
+  <h2><span class="num">1</span>Üst çubuk: iki yeni düğme</h2>
+  <div class="bar">
+    <span class="brand">LCMS Eval</span>
+    <span class="seg"><button>Numuneye göre</button><button>Maddeye göre</button></span>
+    <span class="chip">Metot: metot_drug_nps_TASLAK.csv</span>
+    <span class="sp"></span>
+    <button class="new">📂 Çalışmayı aç</button>
+    <button>1 · Kalibratör yükle</button>
+    <button>2 · Numune yükle</button>
+    <button>Excel'e aktar</button>
+    <button class="new primary">💾 Çalışmayı kaydet</button>
+    <span class="dirty new">● kaydedilmemiş değişiklik var</span>
+    <button>☰ Diğer</button>
+  </div>
+  <p class="note">"● kaydedilmemiş değişiklik var" etiketi yalnızca son kayıttan sonra bir şey değiştiyse görünür (yeni dosya, onay, pik yok, elle integrasyon, numune tipi…). Kaydedince kaybolur.</p>
+</div>
+
+<div class="two">
+  <div class="step">
+    <h2><span class="num">2</span>Kaydet'e basınca</h2>
+    <p style="margin:0 0 10px">Tarayıcı her zamanki "Farklı kaydet / İndir" penceresini açar; dosyayı istediğiniz klasöre koyarsınız. Dosya adı önerisi:</p>
+    <div class="file">📄 LCMS_calisma_2026-12-08_1430.lcms <span class="chip">≈ 10–15 MB · 100 numune</span></div>
+    <p style="margin:12px 0 6px"><span class="toast">Kaydedildi: LCMS_calisma_2026-12-08_1430.lcms (106 dosya, 12 MB)</span></p>
+    <p class="note">Dosya sıkıştırılır (100 TXT ≈ 60 MB → yaklaşık 10–15 MB). Dosya yalnızca sizin bilgisayarınıza yazılır; hiçbir yere gönderilmez.</p>
+  </div>
+  <div class="step">
+    <h2><span class="num">3</span>Dosyanın içinde ne var?</h2>
+    <ul>
+      <li>Tüm kalibratör ve numune <b>TXT'leri</b> (ham veri, olduğu gibi)</li>
+      <li><b>Numune tipleri</b> (kalibratör / blank / QC…), kalibratör konsantrasyonları, madde başına konsantrasyonlar, seyreltme, spike</li>
+      <li><b>Kararlarınız:</b> onaylar, "pik yok"lar, <b>elle çektiğiniz integrasyon sınırları</b>, geri aldığınız otomatik kararlar, eğriden çıkarılan kalibratörler</li>
+      <li>Kullanılan <b>metot</b> (o günkü hâli) ve <b>ayarlar</b> (eşikler)</li>
+    </ul>
+    <p class="note">Böylece dosyayı aylar sonra açsanız da sonuçlar kaydettiğiniz gibi çıkar.</p>
+  </div>
+</div>
+
+<div class="step">
+  <h2><span class="num">4</span>"Çalışmayı aç"a basıp dosyayı seçince: önce özet ve onay</h2>
+  <div class="dlg">
+    <h3>📂 Çalışma dosyası: LCMS_calisma_2026-12-08_1430.lcms</h3>
+    <table>
+      <tr><td>Kaydedilme</td><td>08.12.2026 14:30</td></tr>
+      <tr><td>Metot</td><td>metot_drug_nps_TASLAK.csv (45 madde)</td></tr>
+      <tr><td>Dosyalar</td><td>6 kalibratör · 2 blank · 1 QC · 97 numune</td></tr>
+      <tr><td>Kararlar</td><td>812 onay · 1 954 pik yok · 23 elle integrasyon</td></tr>
+    </table>
+    <div class="warn">Şu an açık olan çalışma kapanacak. Kaydetmediğiniz değişiklikler var — önce kaydetmek isteyebilirsiniz.</div>
+    <div class="row"><button>Vazgeç</button><button>Önce şu ankini kaydet</button><button class="primary">Aç</button></div>
+  </div>
+  <p class="note">Açılırken "Dosyalar okunuyor: 35 / 106" göstergesi çıkar; bitince ekran kaldığınız yerden (aynı madde, aynı numune) açılır.</p>
+</div>
+
+<div class="step">
+  <h2><span class="num">5</span>Kaydetmeden sekmeyi kapatırsanız</h2>
+  <div class="browser">
+    <b>Bu siteden ayrılınsın mı?</b>
+    <p style="margin:8px 0 12px;color:#444;font-size:13px">Yaptığınız değişiklikler kaydedilmeyebilir.</p>
+    <div class="row"><button class="primary">Ayrıl</button><button>İptal</button></div>
+  </div>
+  <p class="note">Bu, tarayıcının kendi uyarısıdır (metni değiştirilemez). Yalnızca kaydedilmemiş değişiklik varsa çıkar.</p>
+</div>
+
+<div class="step q">
+  <h2>Sizin kararınız gereken iki nokta</h2>
+  <p style="margin:0 0 6px"><b>a) Ayarlar:</b> Dosyayı açınca <b>dosyadaki ayarlar</b> mı kullanılsın (sonuçlar kaydettiğiniz gibi çıkar — önerim), yoksa <b>şu anki</b> ayarlarınız mı?</p>
+  <p style="margin:0"><b>b) Metot:</b> Dosyadaki metot sizin listenizdekinden farklıysa (sonradan metodu değiştirdiyseniz), dosyadaki metot listeye "… (çalışma dosyasından)" adıyla eklenip o kullanılsın (önerim), yoksa listedeki güncel metot mu?</p>
+</div>
+</body>
+</html>

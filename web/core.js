@@ -142,7 +142,7 @@
   // Tek pencere (tek_pencere_entegrasyon_spesifikasyonu.md) — Python lcms_eval/integration.py ile aynı
   const SG = { 5: [-3, 12, 17, 12, -3].map((v) => v / 35), 7: [-2, 3, 6, 7, 6, 3, -2].map((v) => v / 21) };
   const INT_DEFAULTS = { search_window_min: 0.20, apex_mode: "highest", smoothing_points: 5, boundary_pct: 5.0, baseline_region_min: 0.5,
-    valley_rise_noise: 2.0, baseline_mode: "linear", baseline_avg_points: 3, clip_negative: true };
+    valley_rise_noise: 2.0, tail_slope_pct: 8.0, tail_level_pct: 40.0, baseline_mode: "linear", baseline_avg_points: 3, clip_negative: true };
   const LS_COMPAT = Object.assign({}, INT_DEFAULTS, { baseline_avg_points: 1, clip_negative: false });
   function smooth(y, points) {
     const k = SG[points | 0], out = Float64Array.from(y);
@@ -287,11 +287,19 @@
     const thr = { "-1": sb[-1] + p.boundary_pct / 100 * (ys[apex] - sb[-1]), "1": sb[1] + p.boundary_pct / 100 * (ys[apex] - sb[1]) };
     const rise = p.valley_rise_noise * noise;
     function walk(dir) {
-      let iMin = apex, j = apex;
+      let iMin = apex, j = apex, dmax = 0;
+      const b = sb[dir], top = ys[apex] - b;
       for (;;) {
         j += dir;
         if (j < w0 || j > w1) return [j - dir, true];
         if (ys[j] < thr[dir]) return [j, false];
+        // kuyruk / omuz: ana pikin dik düşüşü bitti (Python find_quant_window ile aynı)
+        const d = ys[j - dir] - ys[j];
+        dmax = Math.max(dmax, d);
+        if (p.tail_slope_pct > 0 && dmax > 0 && ys[j] - b < p.tail_level_pct / 100 * top) {
+          const lim = p.tail_slope_pct / 100 * dmax, k = j + dir;
+          if (d < lim && k >= w0 && k <= w1 && ys[j] - ys[k] < lim) return [j, false];
+        }
         if (ys[j] < ys[iMin]) iMin = j;
         else if (ys[j] > ys[iMin] + rise) return [iMin, false];
       }
@@ -410,7 +418,7 @@
     const pick = (k, ak) => (a && a[ak] !== null && a[ak] !== undefined && a[ak] !== "" ? a[ak] : s[k]);
     return { search_window_min: pick("search_window_min", "searchWindowMin"), apex_mode: s.apex_mode,
       smoothing_points: pick("smoothing_points", "smoothingPoints") | 0, boundary_pct: pick("boundary_pct", "boundaryPct"),
-      valley_rise_noise: s.valley_rise_noise, baseline_mode: pick("baseline_mode", "baselineMode"), baseline_region_min: s.baseline_region_min,
+      valley_rise_noise: s.valley_rise_noise, tail_slope_pct: s.tail_slope_pct ?? 8.0, tail_level_pct: s.tail_level_pct ?? 40.0, baseline_mode: pick("baseline_mode", "baselineMode"), baseline_region_min: s.baseline_region_min,
       baseline_avg_points: s.baseline_avg_points | 0, clip_negative: !!s.clip_negative };
   }
   const INFO = "bilgi", WARN = "uyarı", ERROR = "hata";

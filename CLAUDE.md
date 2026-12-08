@@ -87,6 +87,13 @@ Bu dosya yeni bir Claude oturumunun kaldığı yerden devam etmesi için yazıld
   sınır = pikin iki yanında ayrı ölçülen **gerçek zemin** (apeks ± 2×FWHM dışındaki medyan, o taraftaki alt çeyrekle
   sınırlı) + **%5** × (apeks − zemin); ya da vadi; ya da pencere kenarı. Baz: vadiden vadiye doğrusal, uçlar 3 nokta
   ortalaması, baz altı 0'a kırpılır. Analist "pencere geniş" dediği için %3 → %5 ve zemine göre eşik yapıldı.
+  **Kuyruk/omuz kesimi (08.12.2026, kullanıcı düzeltmeleri: MDMA, MDMB-BUTINACA, 4F-MDMB-BINACA, CH-PIATA bitişi geç):**
+  apeksten dışa yürürken sinyal (zemine göre) apeksin `tail_level_pct` (%40) altındayken düşüş hızı iki adım üst üste
+  en dik düşüşün `tail_slope_pct`'sinin (**%8**) altına inerse sınır orada (ana düşüşün bittiği yer). İki çekirdekte
+  (`find_quant_window` / `findQuantWindow`), Ayarlar'da değiştirilebilir (0 = kapalı). 0.5 ppb kalb_008'de LS
+  Start/End'e göre seçildi: %8'de yalnız geç biten 5 madde (AEME, MDMB-BUTINACA, NNDMA, CH-PIATA, Codeine) >0.01 dk
+  kısalıyor, diğerleri aynı; |bitiş farkı| ort 0.0354 → 0.0328 dk (%10–15 erken bitenleri daha da kısaltıyor).
+  Testler: `test_tail_plateau_cut_at_end_of_main_descent`, `test_tail_rule_keeps_clean_gaussian`.
 - **İyon oranı** (`iyon_orani_spesifikasyonu`): qual/quant alan × 100; referans = serideki kalibratör ortalaması
   (veya spike'lı matriks ortalaması `spike_mean`, veya sabit); göreli tolerans ±%30 (kademeli 2002/657/EC seçilebilir);
   PASS/FAIL/NA. Tek kalibratörde "karar anlamlı değil" notu.
@@ -128,7 +135,8 @@ ve "tüm ölçütleri geçenleri onayla" (status Uygun); ikisi de listeli onay k
 Excel "Sonuçlar"da yeni **Onay** sütunu (`approvalTxt`: toplu onay / toplu negatif / tek tek onay / analist: pik yok).
 Enter → maddede sıradaki bekleyen kutu, madde bitince sıradaki bekleyen madde; ←→ kutu, ↑↓ madde.
 **08.12.2026:** kutularda sol üstte işaret kutucuğu (`state.checked`, `toggleCheck`, Boşluk tuşu); alt çubukta
-"İşaretli n kutu: Pik yok / tanımlanmadı · Onayla · İşaretleri kaldır" (geri alınabilir; Excel Onay = toplu negatif / toplu onay).
+"İşaretli n kutu: Pik yok / tanımlanmadı · Onayla · İşaretleri kaldır" (geri alınabilir; Excel Onay = toplu negatif / toplu onay). Sağda büyük açık olan kutu durum rengiyle kalın çerçeve
+(yeşil uygun/onaylı, kırmızı kontrol, gri negatif) + "sağda açık ▶" etiketi (yalnız CSS).
 Masaüstü (`gui.py`) sürümüne eklenmedi. Test: sentetik TXT'lerle Playwright (Türkçe adlı dosyalarda `setInputFiles`
 yol yerine buffer ver; yoksa sessizce atlanıyor).
 Önerilen diğer özellikler (kullanıcıya sunuldu, sıra: madde odaklı + toplu işlem önce): seri kabul paneli (kalibrasyon,

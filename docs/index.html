@@ -269,7 +269,12 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
 .pbx.st-ok { border-top-color: var(--ok-fg); } .pbx.st-warn { border-top-color: #e0a100; } .pbx.st-err { border-top-color: var(--err-fg); }
 .pbx.st-appr { border-top-color: var(--quant); } .pbx.st-abs { border-top-color: #aab2bd; }
 .pbx.st-warn, .pbx.st-err { background: color-mix(in srgb, var(--warn-bg) 45%, var(--surface)); }
-.pbx[aria-current="true"] { outline: 2px solid var(--quant); outline-offset: 0; }
+/* sağda büyük açık olan kutu: durum rengine göre kalın çerçeve (yeşil = uygun/onaylı, kırmızı = kontrol/pik yok bulunamadı, gri = negatif) */
+.pbx { position: relative; }
+.pbx[aria-current="true"] { --selc: var(--ok-fg); outline: 3px solid var(--selc); outline-offset: 1px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--selc) 22%, transparent); z-index: 1; }
+.pbx.st-warn[aria-current="true"], .pbx.st-err[aria-current="true"] { --selc: var(--err-fg); }
+.pbx.st-abs[aria-current="true"] { --selc: var(--muted); }
+.pbx[aria-current="true"]::after { content: "sağda açık ▶"; position: absolute; right: 4px; bottom: 15px; font-size: 10px; font-weight: 600; color: #fff; background: var(--selc); border-radius: 3px; padding: 0 4px; pointer-events: none; }
 .pbx .h { display: flex; gap: 4px; align-items: baseline; }
 .pbx .h .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .pbx .h .c { font-family: var(--mono); font-weight: 600; }
@@ -1993,7 +1998,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   const SLABELS = {
     search_window_min: "Pik arama penceresi (beklenen RT ±, dk)", apex_mode: "Apeks seçimi",
     smoothing_points: "Yumuşatma (yalnız sınır tespiti için)", boundary_pct: "Sınır eşiği (gerçek zeminin üstünde, apeks yüksekliğinin %'si)", baseline_region_min: "Zemin tahmini bölgesi (apeks ±, dk)",
-    valley_rise_noise: "Vadi: yeniden yükselme (gürültü σ katı)", baseline_mode: "Baz çizgisi",
+    valley_rise_noise: "Vadi: yeniden yükselme (gürültü σ katı)", tail_slope_pct: "Kuyruk/omuz kesimi: düşüş en dik düşüşün bu %'sinin altına inince sınır (0 = kapalı)",
+    tail_level_pct: "Kuyruk/omuz kesimi yalnız sinyal apeksin bu %'sinin altındayken", baseline_mode: "Baz çizgisi",
     baseline_avg_points: "Baz uç değeri: ortalanan nokta sayısı", clip_negative: "Baz çizgisi altını alana katma (0'a kırp)",
     default_rt_tol_min: "Varsayılan RT toleransı (±, dk)", min_sn_detect: "Tespit sınırı (S/N)", min_sn_quant: "LOQ (S/N)",
     max_width_min: "En fazla FWHM (dk)", max_tailing: "En fazla USP kuyruklanma faktörü", max_apex_shift_min: "Qual/quant apeks farkı eşiği (dk)",

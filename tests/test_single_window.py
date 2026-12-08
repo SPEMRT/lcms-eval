@@ -102,3 +102,22 @@ def test_window_edge_warning():
     p = IntegrationParams(search_window_min=0.05)
     quant = integrate_quantifier(RT, emg(RT, 7.10, 0.02, 0.05, 1000), 7.10, p)
     assert "bitiş" in quant.edge
+
+
+def test_tail_plateau_cut_at_end_of_main_descent():
+    """Ana pikten sonra alçak bir omuz/plato (ör. MDMB-BUTINACA, CH-PIATA): sınır platonun başında olmalı,
+    platonun sonunda değil (kullanıcı düzeltmesi 08.12.2026). Kural kapalıyken (0) eski davranış: platoyu içerir."""
+    q = gauss(RT, 7.10, 0.015, 10000) + gauss(RT, 7.15, 0.025, 800) + 20
+    on = integrate_quantifier(RT, q, 7.10, IntegrationParams())
+    off = integrate_quantifier(RT, q, 7.10, IntegrationParams(tail_slope_pct=0))
+    assert off.end > 7.17                       # eski: omuzun sonuna kadar
+    assert 7.13 <= on.end <= 7.155              # yeni: ana düşüşün bittiği yerde, omuzdan önce
+    assert on.start == pytest.approx(off.start, abs=0.006)   # simetrik ön taraf değişmez
+
+
+def test_tail_rule_keeps_clean_gaussian():
+    """Temiz Gauss pikinde kural sınırı neredeyse değiştirmez (alan farkı < %1)."""
+    q = gauss(RT, 7.10, 0.02, 5000)
+    on = integrate_quantifier(RT, q, 7.10, IntegrationParams())
+    off = integrate_quantifier(RT, q, 7.10, IntegrationParams(tail_slope_pct=0))
+    assert on.area == pytest.approx(off.area, rel=0.01)

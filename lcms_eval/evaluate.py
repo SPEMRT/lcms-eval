@@ -30,6 +30,8 @@ class Settings:
     boundary_pct: float = 5.0           # sınır: gerçek zeminin üstünde apeks yüksekliğinin %'si
     baseline_region_min: float = 0.5    # zemin tahmini: apeksin iki yanında bu kadar dk'lık bölge
     valley_rise_noise: float = 2.0      # vadi kabulü için yeniden yükselme (gürültü σ katı)
+    tail_slope_pct: float = 8.0         # kuyruk/omuz: düşüş hızı en dik düşüşün bu %'sinin altına inince sınır (0 = kapalı)
+    tail_level_pct: float = 40.0        # ...yalnız sinyal apeks yüksekliğinin bu %'sinin altındayken
     baseline_mode: str = "linear"       # linear | zero
     baseline_avg_points: int = 3        # baz çizgisi uç değeri: sınır etrafındaki nokta sayısı
     clip_negative: bool = True          # baz çizgisinin altı alana negatif katkı yapmaz
@@ -76,6 +78,8 @@ def integration_params(a: AnalyteDef | None, s: Settings) -> IntegrationParams:
         boundary_pct=g("boundary_pct") if g("boundary_pct") is not None else s.boundary_pct,
         baseline_region_min=s.baseline_region_min,
         valley_rise_noise=s.valley_rise_noise,
+        tail_slope_pct=s.tail_slope_pct,
+        tail_level_pct=s.tail_level_pct,
         baseline_mode=(g("baseline_mode") or s.baseline_mode),
         baseline_avg_points=int(s.baseline_avg_points),
         clip_negative=bool(s.clip_negative))

@@ -42,6 +42,7 @@
   const SECTION = /^\s*\[([^\]]+)\]\s*$/;
   const LABEL = /^(\d+)-(\d+)\s*MS\s*\(([A-Za-z]?[+-])\)\s*(?:m\/z\s*)?(.*)$/;
   const TRANSITION = /^(\d+(?:[.,]\d+)?)\s*>\s*(\d+(?:[.,]\d+)?)$/;
+  const SIMPLE_NUM = /^-?\d+(?:\.\d+)?$/;   // parseNumber ile aynı sonucu veren sade sayı
   const split = (line) => line.includes("\t") ? line.split("\t").map((p) => p.trim())
     : line.trim().split(/\s{2,}/).map((p) => p.trim());
 
@@ -59,7 +60,15 @@
 
   function parseChromatogram(lines, start, warnings) {
     const meta = {}; const rt = [], inten = []; let inData = false, bad = 0;
-    for (const [, line] of lines) {
+    for (const line of lines) {
+      if (inData) {
+        // hızlı yol (100+ dosyada okuma süresinin çoğu burada): "4.1234<TAB>5678<TAB>..." gibi sade satırlar
+        const t1 = line.indexOf("\t"), t2 = t1 < 0 ? -1 : line.indexOf("\t", t1 + 1);
+        if (t1 > 0) {
+          const a = line.slice(0, t1), b = t2 < 0 ? line.slice(t1 + 1) : line.slice(t1 + 1, t2);
+          if (SIMPLE_NUM.test(a) && SIMPLE_NUM.test(b)) { rt.push(+a); inten.push(+b); continue; }
+        }
+      }
       if (!line.trim()) continue;
       const parts = split(line);
       const head = parts[0].toLowerCase().replace(/ /g, "");
@@ -93,7 +102,7 @@
 
   function parseQuant(lines) {
     let header = null; const rows = [];
-    for (const [, line] of lines) {
+    for (const line of lines) {
       const parts = line.split("\t");
       if (parts[0].trim() === "ID#") { header = parts.map((p) => p.trim()); continue; }
       if (header && /^\d+$/.test(parts[0].trim())) {
@@ -110,7 +119,7 @@
     text.split(/\r\n|\n|\r/).forEach((line, i) => {
       const m = SECTION.exec(line);
       if (m) { cur = [m[1].trim(), i + 1, []]; sections.push(cur); }
-      else if (cur) cur[2].push([i + 1, line]);
+      else if (cur) cur[2].push(line);
     });
     if (!sections.length) res.warnings.push("Dosyada LabSolutions bölüm başlığı ([...]) bulunamadı.");
     for (const [name, start, lines] of sections) {
@@ -119,7 +128,7 @@
           const tr = parseChromatogram(lines, start, res.warnings); if (tr) res.traces.push(tr);
         } else if (name === "Header" || name === "Sample Information") {
           const target = name === "Header" ? res.header : res.sampleInfo;
-          for (const [, line] of lines) {
+          for (const line of lines) {
             const p = line.split("\t");
             if (p[0].trim()) target[p[0].trim()] = p.length > 1 ? p[1].trim() : "";
           }

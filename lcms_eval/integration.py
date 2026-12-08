@@ -27,6 +27,8 @@ class IntegrationParams:
     boundary_pct: float = 5.0          # sınır: gerçek zeminin üstünde apeks yüksekliğinin %'si
     baseline_region_min: float = 0.5   # zemin tahmini: apeksin iki yanında bu kadar dk'lık bölge
     valley_rise_noise: float = 2.0     # vadi: sinyal minimumdan bu kadar gürültü (σ) yükselirse
+    tail_slope_pct: float = 8.0        # kuyruk/omuz: düşüş hızı en dik düşüşün bu %'sinin altına inince dur (0 = kapalı)
+    tail_level_pct: float = 40.0       # ...yalnız sinyal (zemine göre) apeks yüksekliğinin bu %'sinin altındayken
     baseline_mode: str = "linear"      # linear | zero
     baseline_avg_points: int = 3       # baz çizgisi uç değeri: sınır etrafındaki nokta sayısının ortalaması
     clip_negative: bool = True         # baz çizgisinin altı alana negatif katkı yapmaz
@@ -289,12 +291,24 @@ def find_quant_window(rt: np.ndarray, y: np.ndarray, center: float,
     def walk(direction):
         i_min = apex
         j = apex
+        dmax = 0.0
+        b = side_base[direction]
+        top = float(ys[apex]) - b
         while True:
             j += direction
             if j < w0 or j > w1:
                 return j - direction, True          # arama penceresinin kenarı
             if ys[j] < thr[direction]:
                 return j, False                      # zeminin %boundary_pct üstüne indi
+            # kuyruk / omuz: ana pikin dik düşüşü bitti (düşüş hızı en dik düşüşün tail_slope_pct'sinin altında,
+            # iki adım üst üste), sinyal apeksin tail_level_pct'sinin altında -> sınır düşüşün bittiği nokta
+            d = float(ys[j - direction] - ys[j])
+            dmax = max(dmax, d)
+            if p.tail_slope_pct > 0 and dmax > 0 and ys[j] - b < p.tail_level_pct / 100.0 * top:
+                lim = p.tail_slope_pct / 100.0 * dmax
+                k = j + direction
+                if d < lim and w0 <= k <= w1 and float(ys[j] - ys[k]) < lim:
+                    return j, False
             if ys[j] < ys[i_min]:
                 i_min = j
             elif ys[j] > ys[i_min] + rise:

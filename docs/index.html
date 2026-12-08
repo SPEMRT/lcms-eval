@@ -281,6 +281,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
 .pbx canvas { width: 100%; height: 52px; display: block; }
 .pbx .f { display: flex; justify-content: space-between; gap: 4px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
 .pbx .f .bad { color: var(--err-fg); font-weight: 600; }
+.pbx .f .qnoisy { color: var(--warn-fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .pbx .f .auto { color: var(--muted); font-weight: 600; font-style: italic; }
 .istdw { font-size: 10.5px; font-weight: 600; color: var(--err-fg); border: 1px solid var(--err-fg); border-radius: 4px; padding: 0 3px; white-space: nowrap; }
 .bulk { border-top: 1px solid var(--line); padding: 6px 10px 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; }
@@ -515,7 +516,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
         <b>MS Chromatogram (MC)</b> işaretli olarak TXT oluşturun. <b>MS Quantitative Results</b> de işaretlenirse alan farkı kontrol edilir; pik grafiğinin altındaki <i>LabSolutions sınırları</i> kutucuğu işaretlenirse LabSolutions'taki sınırlar mor kesikli çizgiyle karşılaştırma için gösterilir (varsayılan kapalı). Grafikteki düz mavi dikey çizgiler bu programın integrasyon sınırlarıdır; kırmızı kesikli çizgi beklenen RT'dir (pikin kayıp kaymadığı buradan görülür).</p>
       <p><b>2.</b> Üstten metodu seçin (yeni metot için <i>☰ Diğer → Metot TXT'den oluştur</i>). <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyin; konsantrasyonlar dosya adından okunur ve <i>☰ Diğer → Kalibratör konsantrasyonları</i> sayfası açılır. Orada kontrol edin, gerekirse düzeltin; bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. <i>Öneriler</i> kutusu LabSolutions sonuçlarına göre farklı konsantrasyonlu maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir. Konsantrasyonu eksik kalibratör ya da bekleyen öneri varsa üstte <b>sarı şerit</b> çıkar; tıklayınca ilgili sayfaya gider. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. Sonra <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. <b>Numune tipi dosya adından tahmin edilmez:</b> bu düğmeyle eklenen her dosya "Numune" olarak gelir; blank, QC / spike (ve gerekirse kalibratör) tiplerini <i>☰ Diğer → Numune tipleri</i> sayfasında (ya da Numuneler başlığındaki <i>tipleri tanımla</i> bağlantısıyla) siz verin. Orada kutucuklarla birden fazla dosya seçip tipini birlikte değiştirebilirsiniz. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
       <p><b>3. Ana ekran</b> dört bölümdür: <b>Numuneler</b> (kalibratör / blank-QC / numune grupları; sağdaki "3 ⚠" kontrol bekleyen madde sayısı, "5 ✓" bulunan madde sayısı), <b>Maddeler</b> (durum noktası, RT, iyon oranı, S/N, konsantrasyon; ölçütü geçmeyen değer kırmızı), <b>pik</b> ve altta <b>kalibrasyon</b> ile <b>değerlendirme</b>. Maddeler varsayılan olarak <b>iç standarda göre gruplanır</b>: gri başlık satırı iç standarttır, altındaki girintili maddeler onu kullanır. Kalibrasyon grafiğinde kırmızı ◆ seçili numunenin eğri üzerindeki yeridir; bir <b>kalibratör noktasına tıklayınca</b> o kalibratördeki pik açılır, <i>← numuneye dön</i> ile geri gelinir. Kalibrasyon aralığı dışındaki sonuçlar yalnız bilgi olarak yazılır, "Kontrol et" yapılmaz. Değerlendirme kutularının sol şeridi yeşil = uygun, sarı = dikkat, kırmızı = ölçüt dışı, gri = hesaplanamadı. Numune tipi, seyreltme ve spike konsantrasyonu Numuneler bölümünün altındaki <i>Seçili numune ayarları</i>ndadır. Tüm sütunlar <i>☰ Diğer → Ayrıntılı sonuç tablosu</i>ndadır.</p>
-      <p><b>Maddeye göre görünüm</b> (üstteki <i>Numuneye göre / Maddeye göre</i> düğmesi): solda maddeler (iç standarda göre gruplu; "6/11" = numunelerin kaçında pik var, "2 ⚠" = kontrol bekleyen kutu, ✓ = bitti). Ortada seçili maddenin tüm numunelerdeki piki küçük kutular halindedir: üstte kesikli çerçeveli <b>kalibratörler</b> (referans; tek satır, "tümünü göster" ile açılır), sonra blank, QC ve numuneler. Kutuların zaman ekseni aynıdır, kırmızı kesikli çizgi beklenen RT'dir; üst şerit rengi durumu, kırmızı değer ölçüt dışını gösterir. Alt satırda iyon oranı ve <b>beklenen orandan sapması</b> yazar (ör. "oran 28 · sapma −37%"; üzerine gelince beklenen oran ve kabul aralığı görünür). <b>⚠ ISTD %30</b> etiketi: o numunede iç standart alanı kalibratörlerdeki ortalamanın %50'sinin altında. Kutuya tıklayınca pik sağda büyük açılır; <b>elle integrasyon orada</b> mavi sınır çizgilerini sürükleyerek yapılır (Otomatik / Pik yok düğmeleri de aynı). <i>İşaretleme</i>: her kutunun sol üstünde bir kutucuk var (<kbd>Boşluk</kbd> seçili kutuyu işaretler); işaretlediklerinizi alttaki <b>Pik yok / tanımlanmadı</b> ya da <b>Onayla</b> düğmesiyle tek seferde değerlendirin. <i>Toplu işlem</i>: "pik olmayanları negatif kapat" (kalibratörler hariç; pik yok veya S/N tespit sınırının altında) ve "tüm ölçütleri geçenleri onayla"; ikisi de önce listeyi gösterip onay ister, son toplu işlem geri alınabilir, Excel'in <i>Onay</i> sütununda "toplu onay / toplu negatif / tek tek onay" yazar. <i>Otomatik pik yok</i> (☰ Diğer → Ayarlar; varsayılan açık): kalibratörler ve iç standartlar hariç, iyon oranı beklenenden <b>±%40</b> veya daha çok sapan, RT'si beklenen RT'den <b>±%1</b> veya daha çok kayan ya da konsantrasyonu <b>0.01'in altında</b> (eksiler dahil) olan sonuçlar kendiliğinden “pik yok” olur; kutuda gri “oto: …” yazar, Excel <i>Onay</i> sütununda nedeni görünür. Bir değeri 0 yapmak o kuralı kapatır. Tek bir numunede geri almak için kutuyu açıp <b>Pik yok</b> düğmesine basın (o sonuçta kural bir daha uygulanmaz); onaylarsanız analist kararı olur. Elle integre ettiğiniz veya onayladığınız sonuçlara kural dokunmaz. <kbd>Enter</kbd> onaylar ve bu maddede sıradaki kontrol bekleyen kutuya, madde bitince sıradaki maddeye geçer; <kbd>←</kbd> <kbd>→</kbd> kutular, <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir.</p>
+      <p><b>Maddeye göre görünüm</b> (üstteki <i>Numuneye göre / Maddeye göre</i> düğmesi): solda maddeler (iç standarda göre gruplu; "6/11" = numunelerin kaçında pik var, "2 ⚠" = kontrol bekleyen kutu, ✓ = bitti). Ortada seçili maddenin tüm numunelerdeki piki küçük kutular halindedir: üstte kesikli çerçeveli <b>kalibratörler</b> (referans; tek satır, "tümünü göster" ile açılır), sonra blank, QC ve numuneler. Kutuların zaman ekseni aynıdır, kırmızı kesikli çizgi beklenen RT'dir; üst şerit rengi durumu, kırmızı değer ölçüt dışını gösterir. Alt satırda iyon oranı ve <b>beklenen orandan sapması</b> yazar (ör. "oran 28 · sapma −37%"; üzerine gelince beklenen oran ve kabul aralığı görünür). <b>⚠ ISTD %30</b> etiketi: o numunede iç standart alanı kalibratörlerdeki ortalamanın %50'sinin altında. Kutuya tıklayınca pik sağda büyük açılır; <b>elle integrasyon orada</b> mavi sınır çizgilerini sürükleyerek yapılır (Otomatik / Pik yok düğmeleri de aynı). <i>İşaretleme</i>: her kutunun sol üstünde bir kutucuk var (<kbd>Boşluk</kbd> seçili kutuyu işaretler); işaretlediklerinizi alttaki <b>Pik yok / tanımlanmadı</b> ya da <b>Onayla</b> düğmesiyle tek seferde değerlendirin. <i>Toplu işlem</i>: "pik olmayanları negatif kapat" (kalibratörler hariç; pik yok veya S/N tespit sınırının altında) ve "tüm ölçütleri geçenleri onayla"; ikisi de önce listeyi gösterip onay ister, son toplu işlem geri alınabilir, Excel'in <i>Onay</i> sütununda "toplu onay / toplu negatif / tek tek onay" yazar. <i>Otomatik pik yok</i> (☰ Diğer → Ayarlar; varsayılan açık): kalibratörler ve iç standartlar hariç, iyon oranı beklenenden <b>±%40</b> veya daha çok sapan, RT'si beklenen RT'den <b>±%1</b> veya daha çok kayan ya da konsantrasyonu <b>0.01'in altında</b> (eksiler dahil) olan sonuçlar kendiliğinden “pik yok” olur; kutuda gri “oto: …” yazar, Excel <i>Onay</i> sütununda nedeni görünür. Bir değeri 0 yapmak o kuralı kapatır. <b>⚠ 2. iyon gürültülü</b> (üzerine gelince ayrıntı): ikincil iyonun zemini net pikinin %50'si veya fazlası ya da ikincil iyon S/N'si 10'un altında; bu durumda iyon oranı güvenilmez (eşikler Ayarlar'da). Tek bir numunede geri almak için kutuyu açıp <b>Pik yok</b> düğmesine basın (o sonuçta kural bir daha uygulanmaz); onaylarsanız analist kararı olur. Elle integre ettiğiniz veya onayladığınız sonuçlara kural dokunmaz. <kbd>Enter</kbd> onaylar ve bu maddede sıradaki kontrol bekleyen kutuya, madde bitince sıradaki maddeye geçer; <kbd>←</kbd> <kbd>→</kbd> kutular, <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir.</p>
       <p><b>4.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin. Kalibrasyon sayfasında her noktanın yanındaki <i>Piki göster</i> o pike götürür; ana ekrandaki küçük eğri hemen güncellenir. <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer, <kbd>Esc</kbd> diğer sayfalardan ana ekrana döner.</p>
       <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
       <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi "Seçili numune ayarları"ndan değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
@@ -548,7 +549,9 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   const needsReview = (r) => ["Kontrol et", "Pik bulunamadı"].includes(C.status(r));
 
   // Otomatik "pik yok" kuralları (kullanıcı isteği 08.12.2026; yalnız arayüz, çekirdek aynı). 0 = kural kapalı.
-  const AUTO_DEFAULTS = { auto_neg_ratio_pct: 40, auto_neg_rt_pct: 1, auto_neg_conc_lt: 0.01 };
+  const AUTO_DEFAULTS = { auto_neg_ratio_pct: 40, auto_neg_rt_pct: 1, auto_neg_conc_lt: 0.01,
+    // "İkincil iyon gürültülü" uyarısı (kullanıcı isteği 08.12.2026; yalnız arayüz): zemin net pikin %50'si veya fazlası ya da qual S/N < 10
+    qual_noisy_bg_pct: 50, qual_noisy_sn: 10 };
   const ALL_DEFAULTS = Object.assign({}, C.DEFAULT_SETTINGS, AUTO_DEFAULTS);
   const state = { method: null, settings: Object.assign({}, ALL_DEFAULTS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: true, groupIstd: true, view: null, drag: null,
     mode: "sample", an: null, gridFilter: "all", bulkUndo: null };
@@ -599,6 +602,20 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     if (n) C.refreshBatch(state.samples, state.settings);
     state.autoCount = n;
     return n;
+  }
+  // İkincil iyon gürültülü mü? zemin (baz çizgisi ortalaması) net qual pik yüksekliğine göre yüksek ya da qual S/N düşük
+  function qualNoise(r) {
+    const s = state.settings, l = r.qual;
+    if (!l || !r.quant || r.markedAbsent || r.analyte.qualQ1 === null) return null;
+    if (r.quant.sn === null || r.quant.sn < s.min_sn_detect) return null;   // ana iyonda pik yoksa (gürültü) uyarı gereksiz
+    const bgPct = l.height > 0 ? 100 * ((l.baseStart + l.baseEnd) / 2) / l.height : Infinity;
+    const byBg = s.qual_noisy_bg_pct > 0 && bgPct >= s.qual_noisy_bg_pct;
+    const bySn = s.qual_noisy_sn > 0 && l.sn !== null && l.sn < s.qual_noisy_sn;
+    if (!byBg && !bySn) return null;
+    const parts = [];
+    if (byBg) parts.push(isFinite(bgPct) ? `zemin / net pik = %${Math.round(bgPct)}` : "net pik yok");
+    if (bySn) parts.push(`S/N ${l.sn.toFixed(0)}`);
+    return { text: `İkincil iyon gürültülü (${parts.join(", ")}): iyon oranı güvenilmez; oranı tek başına karar için kullanmayın.` };
   }
   // analist otomatik kararı onaylarsa analist kararı olur; geri alırsa kural bir daha uygulanmaz
   function adoptAuto(r) { if (r && r.autoAbsent) { r.autoAbsent = null; r.markedAbsent = true; } }
@@ -1120,7 +1137,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const st = C.status(r);
     $("evalStatus").innerHTML = `<span class="pill ${STATUS_CLASS[st]}">${esc(r.autoAbsent ? "Pik yok (otomatik)" : st)}</span>${C.isManual(r) ? ' <span class="pill st-abs">manuel</span>' : ""}`;
     // "Sınırlar LabSolutions'tan farklı" notu listede gösterilmez (kullanıcı kararı 08.12.2026; LS sınırları "Ayrıntılar"da ve kutucukla grafikte)
-    $("flagList").innerHTML = (r.autoAbsent ? `<div class="flag-uyarı">• <b>Otomatik pik yok:</b> ${esc(r.autoAbsent.long)}. Kural Ayarlar'dan değiştirilebilir; bu numunede geri almak için <b>Pik yok</b> düğmesine basın.</div>` : "") +
+    const qn = qualNoise(r);
+    $("flagList").innerHTML = (qn ? `<div class="flag-uyarı">• <b>${esc(qn.text)}</b></div>` : "") + (r.autoAbsent ? `<div class="flag-uyarı">• <b>Otomatik pik yok:</b> ${esc(r.autoAbsent.long)}. Kural Ayarlar'dan değiştirilebilir; bu numunede geri almak için <b>Pik yok</b> düğmesine basın.</div>` : "") +
       r.flags.filter((f) => f.code !== "LS_BOUNDS").map((f) => `<div class="flag-${f.level}">• ${esc(f.message)}</div>`).join("") +
       (a.notes ? `<div class="note">Metot notu: ${esc(a.notes)}</div>` : "");
   }
@@ -1485,7 +1503,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const a = r.analyte, st = C.status(r), abs = r.markedAbsent, q = abs ? null : r.quant, s = state.settings;
     const tol = a.rtTol !== null ? a.rtTol : s.default_rt_tol_min;
     const rtBad = q && a.expectedRt !== null && Math.abs(q.rt - a.expectedRt) > tol;
-    const au = r.autoAbsent;
+    const au = r.autoAbsent, qn = au ? null : qualNoise(r);
     const rr = abs ? null : C.ratio(r), d = C.ionDecision(r), snBad = q && q.sn !== null && q.sn < s.min_sn_quant;
     const low = istdLow(sr, r, refs);
     // iyon oranı: beklenen (referans) orandan göreli sapma
@@ -1501,7 +1519,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       `<canvas aria-hidden="true"></canvas>` +
       `<div class="f"><span class="${rtBad ? "bad" : ""}">RT ${qa ? qa.rt.toFixed(2) : "–"}</span><span class="${snBad ? "bad" : ""}">S/N ${qa && qa.sn !== null ? fmt(qa.sn, 0) : "–"}</span></div>` +
       (au ? `<div class="f" title="${esc("Otomatik pik yok: " + au.long + ". Geri almak için kutuyu açıp “Pik yok” düğmesine basın.")}"><span class="auto">oto: ${esc(au.short)}</span></div></div>`
-        : `<div class="f" title="${esc(ionTip)}"><span class="${d === "FAIL" ? "bad" : ""}">oran ${rr === null ? "–" : rr.toFixed(rr < 10 ? 1 : 0)}${devTxtBox}</span></div></div>`);
+        : `<div class="f" title="${esc(ionTip)}"><span class="${d === "FAIL" ? "bad" : ""}">oran ${rr === null ? "–" : rr.toFixed(rr < 10 ? 1 : 0)}${devTxtBox}</span></div>` +
+          (qn ? `<div class="f" title="${esc(qn.text)}"><span class="qnoisy">⚠ 2. iyon gürültülü</span></div>` : "") + `</div>`);
   }
   function renderByAnalyte() {
     if (state.mode !== "analyte") return;
@@ -2082,6 +2101,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     conc_unit: "Konsantrasyon birimi", recovery_min_pct: "Geri kazanım alt sınırı (%)", recovery_max_pct: "Geri kazanım üst sınırı (%)",
     recovery_subtract_blank: "Geri kazanımda blank matriks konsantrasyonunu çıkar",
     max_background_ratio: "Yüksek arka plan eşiği (baseline / pik yüksekliği)",
+    qual_noisy_bg_pct: "“İkincil iyon gürültülü” uyarısı: zemin net ikincil pikin bu %'si veya fazlasıysa (0 = kapalı)",
+    qual_noisy_sn: "“İkincil iyon gürültülü” uyarısı: ikincil iyon S/N bu değerin altındaysa (0 = kapalı)",
     auto_neg_ratio_pct: "Otomatik pik yok: iyon oranı beklenenden bu kadar (göreli ±%) veya daha çok saparsa (0 = kapalı)",
     auto_neg_rt_pct: "Otomatik pik yok: RT beklenen RT'den bu kadar (±%) veya daha çok saparsa (0 = kapalı)",
     auto_neg_conc_lt: "Otomatik pik yok: konsantrasyon bu değerin altındaysa, eksiler dahil (0 = kapalı)",
@@ -2114,7 +2135,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const reint = k in C.INT_DEFAULTS;
     state.samples.forEach((sr) => sr.results.forEach((r) => { if (reint && r.quantTrace && !C.isManual(r)) C.reintegrateAuto(r, state.settings); else C.updateFlags(r, state.settings); }));
     refreshBatch();
-    renderAll(); toast(reint ? "Otomatik entegrasyonlar yeni ayarla yenilendi (manuel olanlar korundu)." : k in AUTO_DEFAULTS ? `Otomatik “pik yok” kuralları uygulandı: ${state.autoCount || 0} sonuç` : "Uyarılar güncellendi.");
+    renderAll(); toast(reint ? "Otomatik entegrasyonlar yeni ayarla yenilendi (manuel olanlar korundu)." : k.startsWith("auto_neg") ? `Otomatik “pik yok” kuralları uygulandı: ${state.autoCount || 0} sonuç` : "Uyarılar güncellendi.");
   });
   $("reintegrateAll").addEventListener("click", () => {
     const box = $("reintConfirm"); box.hidden = false;

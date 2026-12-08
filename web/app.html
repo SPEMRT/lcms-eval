@@ -96,6 +96,9 @@ td .tol { color: var(--muted); font-size: 11px; }
 .gauge .mark.PASS { background: var(--ok-fg); } .gauge .mark.FAIL { background: var(--err-fg); }
 .gauge .lbl { position: absolute; top: 21px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
 .lg-q { color: var(--quant); } .lg-l { color: var(--qual); } .lg-ls { color: var(--ls); }
+.lg-int { color: var(--quant); } .lg-int::before { width: 3px !important; height: 12px !important; }
+.lg-exp { color: var(--muted); } .lg-exp::before { width: 0 !important; height: 12px !important; border-left: 1px dotted currentColor; background: none !important; }
+.lg-dash::before { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px) !important; }
 .canvas-box { position: relative; height: 330px; touch-action: none; }
 canvas#chart { width: 100%; height: 100%; display: block; cursor: crosshair; }
 .chart-hint { font-size: 11.5px; color: var(--muted); }
@@ -277,6 +280,9 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
 .bulk { border-top: 1px solid var(--line); padding: 6px 10px 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; }
 .bulk b { font-weight: 600; }
 .bulk .warnbox { flex-basis: 100%; white-space: normal; }
+.bulk .ckbar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+.pbx .pck { margin: 0 2px 0 0; width: 14px; height: 14px; flex: none; cursor: pointer; accent-color: var(--quant); }
+.pbx:has(.pck:checked) { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--quant) 45%, transparent); }
 
 @media (max-width: 1100px) {
   .wrap { height: auto; }
@@ -308,6 +314,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       <div class="menu-wrap">
         <button id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="mainMenu">☰ Diğer</button>
         <div class="menu" id="mainMenu" role="menu" hidden>
+          <button role="menuitem" data-go="types">Numune tipleri<small>her dosya için kalibratör / blank / QC / numune; toplu seçim</small></button>
           <button role="menuitem" data-go="calib" data-anchor="calConcSec">Kalibratör konsantrasyonları<small>kalibratör başına ve madde × seviye konsantrasyonlar, öneriler</small></button>
           <button role="menuitem" data-go="calib" data-anchor="calCurveSec">Kalibrasyon eğrileri<small>tüm maddeler: R², eğim, nokta doğrulukları</small></button>
           <button role="menuitem" data-go="batch">Seri özeti<small>numune × madde matrisi, iyon oranı referansları, geri kazanım</small></button>
@@ -331,7 +338,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   <!-- İnceleme (tek ekran) -->
   <section id="view-review" class="review">
     <div class="card" id="smpCard" aria-label="Numuneler">
-      <div class="card-h">Numuneler <span class="r" id="smpCount"></span></div>
+      <div class="card-h">Numuneler <span class="r"><span id="smpCount"></span> · <button class="link" data-go2="types">tipleri tanımla</button></span></div>
       <div class="samples" id="sampleList"></div>
       <details class="sample-meta" id="sampleMeta" hidden>
         <summary>Seçili numune ayarları</summary>
@@ -380,6 +387,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
           <span class="chart-hint" title="Yalnız ana iyon (mavi) integre edilir. İkincil iyon (turuncu) doğrulama içindir, alanı aynı pencerede otomatik ölçülür.">Mavi sınır çizgilerini sürükleyin · tekerlek: yakınlaştır · çift tık: sıfırla</span>
           <label class="opt"><input type="checkbox" id="scaleQual"> Qual'ı ölçekle</label>
           <label class="opt"><input type="checkbox" id="showBand"> Beklenen qual aralığı</label>
+          <label class="opt" title="LabSolutions'taki (analistin) başlangıç/bitiş zamanlarını mor kesikli çizgi olarak gösterir; yalnız karşılaştırma içindir"><input type="checkbox" id="showLs"> LabSolutions sınırları</label>
           <button id="btnAuto">Otomatik</button>
           <button id="btnAbsent">Pik yok</button>
           <button id="btnApprove" class="primary">Onayla ve sonraki <kbd>Enter</kbd></button>
@@ -400,6 +408,17 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- Numune tipleri -->
+  <section id="view-types" class="panel" hidden>
+    <div class="pad">
+      <p>Her dosyanın tipini siz belirleyin; program dosya adından tahmin etmez. <b>1 · Kalibratör yükle</b> ile eklenenler kalibratör, diğerleri numune olarak gelir.
+        Kutucuklarla birden fazla dosya seçip (<kbd>Shift</kbd>+tık: aralık) üstteki düğmeyle tipini birlikte değiştirebilirsiniz.
+        Kalibratör konsantrasyonu ve QC'nin eklenen (spike) konsantrasyonu boşsa, tip verildiğinde dosya adındaki değer (ör. "5 ppb") öneri olarak yazılır; düzeltebilirsiniz.</p>
+      <div class="toolrow" id="typeBulk"></div>
+    </div>
+    <div class="tbl-wrap" style="max-height:none"><table id="typeTable" class="cal-tbl"></table></div>
   </section>
 
   <!-- Ayrıntılı sonuç tablosu -->
@@ -487,10 +506,10 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   <section id="view-help" class="panel" hidden>
     <div class="pad">
       <p><b>1.</b> LabSolutions'ta <i>File Conversion → Convert LabSolutions Data File to ASCII File → Output Items</i> altında
-        <b>MS Chromatogram (MC)</b> işaretli olarak TXT oluşturun. <b>MS Quantitative Results</b> de işaretlenirse LabSolutions sınırları mor kesikli çizgiyle gösterilir ve alan farkı kontrol edilir.</p>
-      <p><b>2.</b> Üstten metodu seçin (yeni metot için <i>☰ Diğer → Metot TXT'den oluştur</i>). <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyin; konsantrasyonlar dosya adından okunur ve <i>☰ Diğer → Kalibratör konsantrasyonları</i> sayfası açılır. Orada kontrol edin, gerekirse düzeltin; bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. <i>Öneriler</i> kutusu LabSolutions sonuçlarına göre farklı konsantrasyonlu maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir. Konsantrasyonu eksik kalibratör ya da bekleyen öneri varsa üstte <b>sarı şerit</b> çıkar; tıklayınca ilgili sayfaya gider. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. Sonra <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
+        <b>MS Chromatogram (MC)</b> işaretli olarak TXT oluşturun. <b>MS Quantitative Results</b> de işaretlenirse alan farkı kontrol edilir; pik grafiğinin altındaki <i>LabSolutions sınırları</i> kutucuğu işaretlenirse LabSolutions'taki sınırlar mor kesikli çizgiyle karşılaştırma için gösterilir (varsayılan kapalı). Grafikteki düz mavi dikey çizgiler bu programın integrasyon sınırlarıdır; ince noktalı çizgi beklenen RT'dir.</p>
+      <p><b>2.</b> Üstten metodu seçin (yeni metot için <i>☰ Diğer → Metot TXT'den oluştur</i>). <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyin; konsantrasyonlar dosya adından okunur ve <i>☰ Diğer → Kalibratör konsantrasyonları</i> sayfası açılır. Orada kontrol edin, gerekirse düzeltin; bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. <i>Öneriler</i> kutusu LabSolutions sonuçlarına göre farklı konsantrasyonlu maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir. Konsantrasyonu eksik kalibratör ya da bekleyen öneri varsa üstte <b>sarı şerit</b> çıkar; tıklayınca ilgili sayfaya gider. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. Sonra <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. <b>Numune tipi dosya adından tahmin edilmez:</b> bu düğmeyle eklenen her dosya "Numune" olarak gelir; blank, QC / spike (ve gerekirse kalibratör) tiplerini <i>☰ Diğer → Numune tipleri</i> sayfasında (ya da Numuneler başlığındaki <i>tipleri tanımla</i> bağlantısıyla) siz verin. Orada kutucuklarla birden fazla dosya seçip tipini birlikte değiştirebilirsiniz. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
       <p><b>3. Ana ekran</b> dört bölümdür: <b>Numuneler</b> (kalibratör / blank-QC / numune grupları; sağdaki "3 ⚠" kontrol bekleyen madde sayısı, "5 ✓" bulunan madde sayısı), <b>Maddeler</b> (durum noktası, RT, iyon oranı, S/N, konsantrasyon; ölçütü geçmeyen değer kırmızı), <b>pik</b> ve altta <b>kalibrasyon</b> ile <b>değerlendirme</b>. Maddeler varsayılan olarak <b>iç standarda göre gruplanır</b>: gri başlık satırı iç standarttır, altındaki girintili maddeler onu kullanır. Kalibrasyon grafiğinde kırmızı ◆ seçili numunenin eğri üzerindeki yeridir; bir <b>kalibratör noktasına tıklayınca</b> o kalibratördeki pik açılır, <i>← numuneye dön</i> ile geri gelinir. Kalibrasyon aralığı dışındaki sonuçlar yalnız bilgi olarak yazılır, "Kontrol et" yapılmaz. Değerlendirme kutularının sol şeridi yeşil = uygun, sarı = dikkat, kırmızı = ölçüt dışı, gri = hesaplanamadı. Numune tipi, seyreltme ve spike konsantrasyonu Numuneler bölümünün altındaki <i>Seçili numune ayarları</i>ndadır. Tüm sütunlar <i>☰ Diğer → Ayrıntılı sonuç tablosu</i>ndadır.</p>
-      <p><b>Maddeye göre görünüm</b> (üstteki <i>Numuneye göre / Maddeye göre</i> düğmesi): solda maddeler (iç standarda göre gruplu; "6/11" = numunelerin kaçında pik var, "2 ⚠" = kontrol bekleyen kutu, ✓ = bitti). Ortada seçili maddenin tüm numunelerdeki piki küçük kutular halindedir: üstte kesikli çerçeveli <b>kalibratörler</b> (referans; tek satır, "tümünü göster" ile açılır), sonra blank, QC ve numuneler. Kutuların zaman ekseni aynıdır, kesikli çizgi beklenen RT'dir; üst şerit rengi durumu, kırmızı değer ölçüt dışını gösterir. <b>⚠ ISTD %30</b> etiketi: o numunede iç standart alanı kalibratörlerdeki ortalamanın %50'sinin altında. Kutuya tıklayınca pik sağda büyük açılır; <b>elle integrasyon orada</b> mavi sınır çizgilerini sürükleyerek yapılır (Otomatik / Pik yok düğmeleri de aynı). <i>Toplu işlem</i>: "pik olmayanları negatif kapat" (kalibratörler hariç; pik yok veya S/N tespit sınırının altında) ve "tüm ölçütleri geçenleri onayla"; ikisi de önce listeyi gösterip onay ister, son toplu işlem geri alınabilir, Excel'in <i>Onay</i> sütununda "toplu onay / toplu negatif / tek tek onay" yazar. <kbd>Enter</kbd> onaylar ve bu maddede sıradaki kontrol bekleyen kutuya, madde bitince sıradaki maddeye geçer; <kbd>←</kbd> <kbd>→</kbd> kutular, <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir.</p>
+      <p><b>Maddeye göre görünüm</b> (üstteki <i>Numuneye göre / Maddeye göre</i> düğmesi): solda maddeler (iç standarda göre gruplu; "6/11" = numunelerin kaçında pik var, "2 ⚠" = kontrol bekleyen kutu, ✓ = bitti). Ortada seçili maddenin tüm numunelerdeki piki küçük kutular halindedir: üstte kesikli çerçeveli <b>kalibratörler</b> (referans; tek satır, "tümünü göster" ile açılır), sonra blank, QC ve numuneler. Kutuların zaman ekseni aynıdır, kesikli çizgi beklenen RT'dir; üst şerit rengi durumu, kırmızı değer ölçüt dışını gösterir. <b>⚠ ISTD %30</b> etiketi: o numunede iç standart alanı kalibratörlerdeki ortalamanın %50'sinin altında. Kutuya tıklayınca pik sağda büyük açılır; <b>elle integrasyon orada</b> mavi sınır çizgilerini sürükleyerek yapılır (Otomatik / Pik yok düğmeleri de aynı). <i>İşaretleme</i>: her kutunun sol üstünde bir kutucuk var (<kbd>Boşluk</kbd> seçili kutuyu işaretler); işaretlediklerinizi alttaki <b>Pik yok / tanımlanmadı</b> ya da <b>Onayla</b> düğmesiyle tek seferde değerlendirin. <i>Toplu işlem</i>: "pik olmayanları negatif kapat" (kalibratörler hariç; pik yok veya S/N tespit sınırının altında) ve "tüm ölçütleri geçenleri onayla"; ikisi de önce listeyi gösterip onay ister, son toplu işlem geri alınabilir, Excel'in <i>Onay</i> sütununda "toplu onay / toplu negatif / tek tek onay" yazar. <kbd>Enter</kbd> onaylar ve bu maddede sıradaki kontrol bekleyen kutuya, madde bitince sıradaki maddeye geçer; <kbd>←</kbd> <kbd>→</kbd> kutular, <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir.</p>
       <p><b>4.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin. Kalibrasyon sayfasında her noktanın yanındaki <i>Piki göster</i> o pike götürür; ana ekrandaki küçük eğri hemen güncellenir. <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer, <kbd>Esc</kbd> diğer sayfalardan ana ekrana döner.</p>
       <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
       <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi "Seçili numune ayarları"ndan değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
@@ -626,12 +645,16 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
         if (!file.traces.some((t) => t.kind === "MRM")) continue;
         const sr = C.evaluateSample(file, state.method, state.settings);
         const lsUnknown = String(file.sampleInfo["Sample Type"] || "").trim().startsWith("0");
-        if (mode === "cal" && lsUnknown) { sr.sampleType = sr.sampleType === "cal" ? "sample" : sr.sampleType; sr.calConc = null; unknownAsSample.push(file.sampleName || f.name); }
+        // Numune tipi dosya adından tahmin EDİLMEZ (kullanıcı kararı 08.12.2026): "1 · Kalibratör yükle" = kalibratör,
+        // diğer her şey numune; blank / QC / kalibratör tipini kullanıcı "Numune tipleri" sayfasında tanımlar.
+        sr.spikeConc = null;
+        if (mode === "cal" && lsUnknown) { sr.sampleType = "sample"; sr.calConc = null; unknownAsSample.push(file.sampleName || f.name); }
         else if (mode === "cal") {
           sr.sampleType = "cal";
           const mm = /^\s*(\d+(?:[.,]\d+)?)/.exec(sr.calLevel || ""); sr.calConc = mm ? parseFloat(mm[1].replace(",", ".")) : null;
           const um = /\s(\S+)$/.exec(sr.calLevel || ""); if (!state.settings.conc_unit && um) { state.settings.conc_unit = um[1]; persistSettings(); }
-        } else if (mode === "sample" && sr.sampleType === "cal") { sr.sampleType = "sample"; sr.calConc = null; }
+        } else { sr.sampleType = "sample"; sr.calConc = null; }
+        if (mode !== "cal") state.typesPending = true;
         state.samples.push(sr);
       } catch (e) { problems.push(f.name + ": okunamadı (" + e.message + ")"); }
     }
@@ -642,7 +665,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     if (state.si < 0 && state.samples.length) state.si = 0;
     renderAll();
     if (mode === "cal") { state.suggestDismissed = false; showTab("calib", "calConcSec"); toast((files.length - unknownAsSample.length) + " kalibratör eklendi — konsantrasyonları kontrol edin"); }
-    else toast(files.length + " dosya işlendi");
+    else toast(files.length + " dosya numune olarak eklendi — blank / QC'leri “Numune tipleri”nden tanımlayın");
   }
   async function readText(f) {
     const buf = await f.arrayBuffer();
@@ -689,12 +712,13 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   });
 
   // ---------------------------------------------------------------- sekmeler
-  const VIEW_TITLES = { calib: "Kalibrasyon: konsantrasyonlar ve eğriler", batch: "Seri özeti", detail: "Ayrıntılı sonuç tablosu", method: "Metot", settings: "Ayarlar", help: "Kullanım" };
+  const VIEW_TITLES = { types: "Numune tipleri", calib: "Kalibrasyon: konsantrasyonlar ve eğriler", batch: "Seri özeti", detail: "Ayrıntılı sonuç tablosu", method: "Metot", settings: "Ayarlar", help: "Kullanım" };
   function showTab(name, anchor) {
-    ["review", "detail", "calib", "batch", "method", "settings", "help"].forEach((v) => ($("view-" + v).hidden = v !== name));
+    ["review", "types", "detail", "calib", "batch", "method", "settings", "help"].forEach((v) => ($("view-" + v).hidden = v !== name));
     $("viewBar").hidden = name === "review"; $("viewTitle").textContent = VIEW_TITLES[name] || "";
     closeMenu();
     if (name === "calib") renderCalib();
+    if (name === "types") { state.typesPending = false; renderTypes(); renderCalWarn(); }
     if (name === "batch") { renderMatrix(); renderRefs(); }
     if (name === "method") renderMethod();
     if (name === "detail") renderTable();
@@ -756,6 +780,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     C.refreshBatch(state.samples, state.settings); renderSamples(); renderTable(); renderMatrix(); renderRefs(); renderCalWarn();
     if (!$("view-method").hidden) renderMethod();
     if (!$("view-calib").hidden) renderCalib();
+    renderTypes();
   }
   function sampleMetaChanged() {
     const sr = curSample(); if (!sr) return;
@@ -930,7 +955,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const vline = (x, color, dash, w = 1) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(X(x), PAD.t); ctx.lineTo(X(x), H - PAD.b); ctx.stroke(); ctx.setLineDash([]); };
     if (r.analyte.expectedRt !== null) vline(r.analyte.expectedRt, muted, [2, 3]);
     const lsS = r.lsRef ? parseFloat(r.lsRef["Start Time"]) : NaN, lsE = r.lsRef ? parseFloat(r.lsRef["End Time"]) : NaN;
-    if (isFinite(lsS) && isFinite(lsE)) { vline(lsS, cls, [6, 4]); vline(lsE, cls, [6, 4]); }
+    const showLs = $("showLs").checked && isFinite(lsS) && isFinite(lsE);
+    if (showLs) { vline(lsS, cls, [6, 4]); vline(lsE, cls, [6, 4]); }
     // alanlar
     const fillPeak = (t, pk, color, s) => {
       if (!pk || r.markedAbsent) return;
@@ -977,7 +1003,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     function handle(px, color, low) { const y = low ? H - PAD.b - 14 : PAD.t + 14; ctx.fillStyle = color; ctx.fillRect(px - 4, y - 9, 8, 18); }
     $("legend").innerHTML = `<span class="lg-q">Quant ${esc(C.quantLabel(r.analyte))} (event ${qt.event})</span>` +
       (lt ? `<span class="lg-l">Qual ${esc(C.qualLabel(r.analyte))}${sc !== 1 ? " ×" + sc.toFixed(2) : ""} (doğrulama)</span>` : (r.analyte.qualQ1 !== null ? `<span class="lg-l">Qual ${esc(C.qualLabel(r.analyte))} dosyada yok</span>` : "")) +
-      (isFinite(lsS) ? `<span class="lg-ls">LabSolutions sınırları</span>` : "") +
+      `<span class="lg-int">Integrasyon (bu program; sürükleyin)</span>` + (r.analyte.expectedRt !== null ? `<span class="lg-exp">beklenen RT</span>` : "") +
+      (showLs ? `<span class="lg-ls lg-dash">LabSolutions sınırları</span>` : "") +
       ($("showBand").checked && lt && r.ion && r.ion.low !== null && !r.markedAbsent ? `<span class="lg-band">Beklenen qual: %${r.ion.low.toFixed(1)}–%${r.ion.high.toFixed(1)}</span>` : "");
     renderInfo();
   }
@@ -1203,9 +1230,12 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
         if (fac.length || wSug) parts.push(`<span>💡 Kalibrasyon önerisi: ${[fac.length ? `${fac.length} maddede konsantrasyon katsayısı` : "", wSug ? "1/x ağırlıklandırma" : ""].filter(Boolean).join(", ")}. <button data-cw="calConcSec">Önerileri gör</button></span>`);
       }
     }
+    if (state.typesPending && state.samples.some((sr) => sr.sampleType === "sample"))
+      parts.unshift(`<span>Numuneler yüklendi: <b>blank, QC / spike ve diğer tipleri siz tanımlayın</b> (program dosya adından tahmin etmez). <button data-cw="types">Numune tipleri</button></span>`);
     box.innerHTML = parts.join(""); box.hidden = !parts.length;
   }
-  $("calWarn").addEventListener("click", (e) => { const b = e.target.closest("[data-cw]"); if (b) showTab("calib", b.dataset.cw); });
+  $("calWarn").addEventListener("click", (e) => { const b = e.target.closest("[data-cw]"); if (b) { if (b.dataset.cw === "types") showTab("types"); else showTab("calib", b.dataset.cw); } });
+  $("smpCard").addEventListener("click", (e) => { if (e.target.closest("[data-go2]")) showTab("types"); });
 
   // sürükleme
   function hit(px, py) {
@@ -1244,6 +1274,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   new ResizeObserver(() => drawChart()).observe(cv.parentElement);
   $("scaleQual").addEventListener("change", () => drawChart());
   $("showBand").addEventListener("change", () => drawChart());
+  $("showLs").checked = lsGet("lcmseval.showLs") === "1";
+  $("showLs").addEventListener("change", (e) => { lsSet("lcmseval.showLs", e.target.checked ? "1" : "0"); drawChart(); });
 
   function afterEdit(full) {
     const sr = curSample(); if (!sr) return;
@@ -1378,6 +1410,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   $("anList").addEventListener("click", (e) => { const row = e.target.closest("[data-an]"); if (row) selectAnalyte(row.dataset.an); });
 
   function selectAnalyte(name, firstPending) {
+    if (state.an !== name) state.checked = new Set();
     state.an = name; state.bulkConfirm = null;
     const nav = navList(name);
     let si = firstPending ? nav.find((i) => needsReview(resOf(state.samples[i], name))) : undefined;
@@ -1405,7 +1438,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const cal = isCalType(sr);
     const name = sr.file.sampleName + (cal && sr.calLevel && !String(sr.file.sampleName).includes(String(sr.calConc)) ? " · " + sr.calLevel : "");
     return `<div class="pbx ${STATUS_CLASS[st]}${cal ? " cal" : ""}" role="button" tabindex="-1" data-si="${si}" aria-current="${si === state.si}" title="${esc(sr.file.sampleName + " · " + st + (C.isManual(r) ? " · manuel" : ""))}">` +
-      `<div class="h"><span class="n">${esc(name)}</span>${low !== null ? `<span class="istdw" title="İç standart alanı kalibratörlerdeki ortalamanın %${Math.round(low)}'i (eşik %${ISTD_LOW_PCT}): kayıp, matriks baskılaması veya enjeksiyon sorunu olabilir">⚠ ISTD %${Math.round(low)}</span>` : ""}<span class="c">${esc(conc)}</span></div>` +
+      `<div class="h"><input type="checkbox" class="pck" data-ck="${si}" ${state.checked && state.checked.has(si) ? "checked" : ""} title="İşaretle (Boşluk tuşu): sonra alttan “Pik yok” veya “Onayla”" aria-label="${esc(sr.file.sampleName)} işaretle"><span class="n">${esc(name)}</span>${low !== null ? `<span class="istdw" title="İç standart alanı kalibratörlerdeki ortalamanın %${Math.round(low)}'i (eşik %${ISTD_LOW_PCT}): kayıp, matriks baskılaması veya enjeksiyon sorunu olabilir">⚠ ISTD %${Math.round(low)}</span>` : ""}<span class="c">${esc(conc)}</span></div>` +
       `<canvas aria-hidden="true"></canvas>` +
       `<div class="f"><span class="${rtBad ? "bad" : ""}">RT ${q ? q.rt.toFixed(2) : "–"}</span><span class="${d === "FAIL" ? "bad" : ""}">oran ${rr === null ? "–" : rr.toFixed(rr < 10 ? 1 : 0)}</span><span class="${snBad ? "bad" : ""}">S/N ${q && q.sn !== null ? fmt(q.sn, 0) : "–"}</span></div></div>`;
   }
@@ -1446,8 +1479,16 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   $("gridFilter").addEventListener("click", (e) => { const b = e.target.closest("[data-gf]"); if (!b) return; state.gridFilter = b.dataset.gf; renderByAnalyte(); });
   $("peakGrid").addEventListener("click", (e) => {
     if (e.target.id === "calRowTog") { state.calOneRow = !state.calOneRow; lsSet("lcmseval.calOneRow", state.calOneRow ? "1" : "0"); renderByAnalyte(); return; }
+    if (e.target.classList.contains("pck")) { toggleCheck(+e.target.dataset.ck, e.target.checked); return; }
     const b = e.target.closest(".pbx"); if (b) pickBox(+b.dataset.si);
   });
+  state.checked = new Set();
+  function toggleCheck(si, on) {
+    if (on === undefined) on = !state.checked.has(si);
+    on ? state.checked.add(si) : state.checked.delete(si);
+    const cb = $("peakGrid").querySelector(`.pck[data-ck="${si}"]`); if (cb) cb.checked = on;
+    renderBulk();
+  }
 
   // Küçük pik çizimi: aynı RT penceresi (beklenen RT ± 0.3 dk); y ölçeği kutunun kendi tepesi, ama en düşük
   // kalibratör tepesinin %30'undan küçük değil (gürültü büyütülüp pik gibi görünmesin)
@@ -1505,7 +1546,13 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const box = $("bulkBox");
     if (state.mode !== "analyte" || !state.an) { box.innerHTML = ""; return; }
     const neg = bulkTargets("neg"), ok = bulkTargets("ok");
-    let h = `<b>Bu madde için toplu işlem:</b>` +
+    const nck = state.checked.size;
+    let h = `<div class="ckbar"><b>İşaretli ${nck} kutu:</b>` +
+      `<button class="primary" data-bulk="ck-neg" ${nck ? "" : "disabled"} title="İşaretli kutular 'pik yok / tanımlanmadı' (negatif) olur">Pik yok / tanımlanmadı</button>` +
+      `<button data-bulk="ck-ok" ${nck ? "" : "disabled"}>Onayla</button>` +
+      `<button data-bulk="ck-clear" ${nck ? "" : "disabled"}>İşaretleri kaldır</button>` +
+      `<span class="note" style="font-style:normal">Kutunun sol üstündeki kutucuğu işaretleyin (<kbd>Boşluk</kbd>: seçili kutuyu işaretle).</span></div>` +
+      `<b>Bu madde için toplu işlem:</b>` +
       `<button data-bulk="neg" ${neg.length ? "" : "disabled"} title="Kalibratörler hariç; pik bulunamayan veya S/N < ${state.settings.min_sn_detect} olan kutular 'pik yok' (negatif) yapılır">Pik olmayanları negatif kapat (${neg.length})</button>` +
       `<button data-bulk="ok" ${ok.length ? "" : "disabled"} title="Uyarısı olmayan (tüm ölçütleri geçen) kutular onaylanır; Excel'de 'toplu onay' yazar">Tüm ölçütleri geçenleri onayla (${ok.length})</button>` +
       (state.bulkUndo ? `<button data-bulk="undo">Son toplu işlemi geri al</button>` : "") +
@@ -1522,6 +1569,15 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const k = b.dataset.bulk;
     if (k === "neg" || k === "ok") { state.bulkConfirm = k; renderBulk(); return; }
     if (k === "no") { state.bulkConfirm = null; renderBulk(); return; }
+    if (k === "ck-clear") { state.checked = new Set(); renderByAnalyte(); return; }
+    if (k === "ck-neg" || k === "ck-ok") {
+      const list = [...state.checked].map((si) => resOf(state.samples[si], state.an)).filter(Boolean);
+      state.bulkUndo = list.map((r) => [r, r.markedAbsent, r.reviewed, r.bulkApproved, r.bulkAbsent]);
+      list.forEach((r) => { if (k === "ck-neg") { r.markedAbsent = true; r.bulkAbsent = true; } else { r.reviewed = true; r.bulkApproved = true; } });
+      state.checked = new Set(); C.refreshBatch(state.samples, state.settings);
+      renderByAnalyte(); drawChart(); renderMatrix();
+      toast(k === "ck-neg" ? `${list.length} kutu “pik yok” yapıldı` : `${list.length} kutu onaylandı`); return;
+    }
     if (k === "undo") {
       state.bulkUndo.forEach(([r, ma, rv, ba, bab]) => { r.markedAbsent = ma; r.reviewed = rv; r.bulkApproved = ba; r.bulkAbsent = bab; });
       state.bulkUndo = null; C.refreshBatch(state.samples, state.settings); renderByAnalyte(); drawChart(); toast("Son toplu işlem geri alındı"); return;
@@ -1550,6 +1606,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   }
   function keyAnalyte(e) {
     if (e.key === "Enter") { approveNext(); return true; }
+    if (e.key === " ") { if (state.si >= 0) toggleCheck(state.si); return true; }
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       const nav = navList(state.an), i = nav.indexOf(state.si), j = i + (e.key === "ArrowRight" ? 1 : -1);
       if (j >= 0 && j < nav.length) pickBox(nav[j]); return true;
@@ -1561,6 +1618,56 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     return false;
   }
 
+
+  // ------------------------------------------------------------- numune tipleri (kullanıcı tanımlar)
+  state.typeSel = new Set(); let typeLast = -1;
+  const numOrNull = (v) => { const x = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(x) ? x : null; };
+  const nameLevel = (sr) => { const mm = /^\s*(\d+(?:[.,]\d+)?)/.exec(C.guessLevel(sr.file.sampleName) || ""); return mm ? parseFloat(mm[1].replace(",", ".")) : null; };
+  function setType(sr, t) {
+    sr.sampleType = t;
+    if (t === "cal") { if (sr.calConc === null || sr.calConc === undefined) setCalConc(sr, nameLevel(sr)); } else sr.calConc = null;
+    if (t === "qc") { if (!sr.spikeConc) sr.spikeConc = nameLevel(sr); } else sr.spikeConc = null;
+  }
+  function renderTypes() {
+    if ($("view-types").hidden) return;
+    const n = state.typeSel.size;
+    $("typeBulk").innerHTML = `<span><b>${n}</b> dosya seçili:</span>` + Object.entries(C.SAMPLE_TYPES).map(([k, v]) => `<button data-settype="${k}" ${n ? "" : "disabled"}>${v} yap</button>`).join("") +
+      `<button data-tsel="all">Tümünü seç</button><button data-tsel="none" ${n ? "" : "disabled"}>Seçimi kaldır</button>` +
+      `<span class="note" style="font-style:normal">${Object.entries(C.SAMPLE_TYPES).map(([k, v]) => `${v}: ${state.samples.filter((sr) => sr.sampleType === k).length}`).join(" · ")}</span>`;
+    const t = $("typeTable");
+    if (!state.samples.length) { t.innerHTML = '<tbody><tr><td class="empty">Henüz dosya yok.</td></tr></tbody>'; return; }
+    t.innerHTML = `<thead><tr><th><input type="checkbox" id="typeAll" aria-label="Tümünü seç" ${n === state.samples.length ? "checked" : ""}></th><th>#</th><th>Numune</th><th>Tip</th><th>Kal. kons.${esc(unitTxt())}</th><th>Eklenen (spike)${esc(unitTxt())}</th><th>Seyreltme</th></tr></thead><tbody>` +
+      state.samples.map((sr, i) => `<tr><td><input type="checkbox" data-tck="${i}" ${state.typeSel.has(i) ? "checked" : ""} aria-label="${esc(sr.file.sampleName)} seç"></td><td class="n">${i + 1}</td>` +
+        `<td>${esc(sr.file.sampleName)}<div class="note" style="font-style:normal">${esc(sr.file.fileName)}</div></td>` +
+        `<td><select data-ttype="${i}">${Object.entries(C.SAMPLE_TYPES).map(([k, v]) => `<option value="${k}" ${k === sr.sampleType ? "selected" : ""}>${v}</option>`).join("")}</select></td>` +
+        `<td>${sr.sampleType === "cal" ? `<input type="number" step="any" min="0" data-tcal="${i}" value="${sr.calConc ?? ""}">` : ""}</td>` +
+        `<td>${sr.sampleType === "qc" ? `<input type="number" step="any" min="0" data-tspk="${i}" value="${sr.spikeConc ?? ""}">` : ""}</td>` +
+        `<td>${sr.sampleType !== "cal" ? `<input type="number" step="any" min="0" data-tdil="${i}" value="${sr.dilution || 1}">` : ""}</td></tr>`).join("") + "</tbody>";
+  }
+  $("view-types").addEventListener("click", (e) => {
+    const el = e.target;
+    if (el.dataset.tck !== undefined) {
+      const i = +el.dataset.tck;
+      if (e.shiftKey && typeLast >= 0) { const [a, b] = [Math.min(typeLast, i), Math.max(typeLast, i)]; for (let k = a; k <= b; k++) el.checked ? state.typeSel.add(k) : state.typeSel.delete(k); }
+      else el.checked ? state.typeSel.add(i) : state.typeSel.delete(i);
+      typeLast = i; renderTypes(); return;
+    }
+    if (el.id === "typeAll") { state.typeSel = el.checked ? new Set(state.samples.map((_, i) => i)) : new Set(); renderTypes(); return; }
+    const b = el.closest("[data-settype],[data-tsel]"); if (!b) return;
+    if (b.dataset.tsel) { state.typeSel = b.dataset.tsel === "all" ? new Set(state.samples.map((_, i) => i)) : new Set(); renderTypes(); return; }
+    const t = b.dataset.settype, n = state.typeSel.size;
+    state.typeSel.forEach((i) => state.samples[i] && setType(state.samples[i], t));
+    state.typeSel = new Set(); batchChanged(); renderTypes(); toast(`${n} dosya: ${C.SAMPLE_TYPES[t]}`);
+  });
+  $("view-types").addEventListener("change", (e) => {
+    const el = e.target, d = el.dataset;
+    if (d.ttype !== undefined) setType(state.samples[+d.ttype], el.value);
+    else if (d.tcal !== undefined) setCalConc(state.samples[+d.tcal], el.value);
+    else if (d.tspk !== undefined) { const x = numOrNull(el.value); state.samples[+d.tspk].spikeConc = x !== null && x > 0 ? x : null; }
+    else if (d.tdil !== undefined) { const x = numOrNull(el.value); state.samples[+d.tdil].dilution = x !== null && x > 0 ? x : 1; }
+    else return;
+    batchChanged(); renderTypes();
+  });
   // ------------------------------------------------------------- kalibrasyon
   const calSamples = () => state.samples.filter((sr) => sr.sampleType === "cal").sort((a, b) => (a.calConc ?? Infinity) - (b.calConc ?? Infinity));
   $("concUnit").addEventListener("change", (e) => {

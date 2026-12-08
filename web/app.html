@@ -153,6 +153,14 @@ tr.row[aria-selected="true"] td { background: var(--sel); }
 .pad p { margin: 0; max-width: 75ch; line-height: 1.5; }
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 6px; font-size: 13px; z-index: 50; max-width: calc(100% - 32px); }
+.dirty { font-size: 12px; color: var(--warn-fg); background: var(--warn-bg); border-radius: 12px; padding: 3px 9px; font-weight: 600; white-space: nowrap; }
+dialog.sess { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); padding: 16px 18px; max-width: 620px; width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+dialog.sess::backdrop { background: rgba(0,0,0,.3); }
+dialog.sess h3 { margin: 0 0 10px; font-size: 15px; }
+dialog.sess table { border-collapse: collapse; width: 100%; margin: 4px 0 12px; font-size: 13px; }
+dialog.sess td { padding: 4px 6px; border-bottom: 1px solid var(--surface-2); } dialog.sess td:first-child { color: var(--muted); width: 36%; }
+dialog.sess .warnbox { margin-bottom: 12px; }
+dialog.sess .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .drop { position: fixed; inset: 0; background: color-mix(in srgb, var(--quant) 18%, transparent); border: 3px dashed var(--quant); z-index: 40; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600; color: var(--fg); }
 .warnbox { border: 1px solid var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); border-radius: 6px; padding: 8px 12px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
 .disclaimer { font-size: 12px; color: var(--muted); }
@@ -315,9 +323,12 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       <span class="method-chip" id="methodChip">yükleniyor…</span>
     </div>
     <div class="actions">
+      <label class="btn" for="sessInput" title="Daha önce kaydettiğiniz çalışma dosyasını (.lcms) açar: tüm TXT'ler ve kararlarınız geri gelir">📂 Çalışmayı aç<input id="sessInput" type="file" accept=".lcms"></label>
       <label class="btn step" for="calInput">1 · Kalibratör yükle<input id="calInput" type="file" accept=".txt,text/plain" multiple></label>
       <label class="btn step" for="txtInput">2 · Numune yükle<input id="txtInput" type="file" accept=".txt,text/plain" multiple></label>
       <button id="exportBtn" disabled>Excel'e aktar</button>
+      <button id="sessSave" class="primary" disabled title="Tüm TXT'leri ve kararlarınızı (tipler, onaylar, pik yok, elle integrasyon, metot, ayarlar) tek dosyaya kaydeder; dosya yalnız bilgisayarınıza yazılır">💾 Çalışmayı kaydet</button>
+      <span id="dirtyTag" class="dirty" hidden title="Son kayıttan sonra değişiklik yapıldı">● kaydedilmemiş değişiklik var</span>
       <div class="menu-wrap">
         <button id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="mainMenu">☰ Diğer</button>
         <div class="menu" id="mainMenu" role="menu" hidden>
@@ -515,6 +526,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       <p><b>1.</b> LabSolutions'ta <i>File Conversion → Convert LabSolutions Data File to ASCII File → Output Items</i> altında
         <b>MS Chromatogram (MC)</b> işaretli olarak TXT oluşturun. <b>MS Quantitative Results</b> de işaretlenirse alan farkı kontrol edilir; pik grafiğinin altındaki <i>LabSolutions sınırları</i> kutucuğu işaretlenirse LabSolutions'taki sınırlar mor kesikli çizgiyle karşılaştırma için gösterilir (varsayılan kapalı). Grafikteki düz mavi dikey çizgiler bu programın integrasyon sınırlarıdır; kırmızı kesikli çizgi beklenen RT'dir (pikin kayıp kaymadığı buradan görülür).</p>
       <p><b>2.</b> Üstten metodu seçin (yeni metot için <i>☰ Diğer → Metot TXT'den oluştur</i>). <i>1 · Kalibratör yükle</i> ile kalibratör TXT'lerini ekleyin; konsantrasyonlar dosya adından okunur ve <i>☰ Diğer → Kalibratör konsantrasyonları</i> sayfası açılır. Orada kontrol edin, gerekirse düzeltin; bir madde farklı bir seviyede hazırlandıysa <i>Madde başına konsantrasyonlar</i> tablosuna yazın veya Excel'den yapıştırın. <i>Öneriler</i> kutusu LabSolutions sonuçlarına göre farklı konsantrasyonlu maddeleri (ör. ×0.1) ve gerekirse 1/x ağırlıklandırmayı önerir. Konsantrasyonu eksik kalibratör ya da bekleyen öneri varsa üstte <b>sarı şerit</b> çıkar; tıklayınca ilgili sayfaya gider. LabSolutions'ta "Unknown" kayıtlı dosyalar kalibratör olarak alınmaz. Sonra <i>2 · Numune yükle</i> ile numune/blank/spike TXT'lerini ekleyin. <b>Numune tipi dosya adından tahmin edilmez:</b> bu düğmeyle eklenen her dosya "Numune" olarak gelir; blank, QC / spike (ve gerekirse kalibratör) tiplerini <i>☰ Diğer → Numune tipleri</i> sayfasında (ya da Numuneler başlığındaki <i>tipleri tanımla</i> bağlantısıyla) siz verin. Orada kutucuklarla birden fazla dosya seçip tipini birlikte değiştirebilirsiniz. Dosyalar yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
+      <p><b>Çalışmayı kaydet / aç:</b> üstteki <b>💾 Çalışmayı kaydet</b> tüm TXT'leri ve kararlarınızı (numune tipleri, konsantrasyonlar, onaylar, pik yok, elle integrasyon sınırları, eğriden çıkarılan kalibratörler, metot ve ayarlar) tek bir <code>.lcms</code> dosyasına yazar (sıkıştırılmış; 100 numune ≈ 15–20 MB). Sonra <b>📂 Çalışmayı aç</b> ile (ya da dosyayı sayfaya sürükleyerek) o tek dosyayı seçince her şey kaldığınız yerden açılır; dosyadaki ayarlar ve metot kullanılır (metot listenizdekinden farklıysa listeye “(çalışma dosyasından)” adıyla eklenir). Son kayıttan sonra değişiklik varsa üstte sarı “● kaydedilmemiş değişiklik var” yazar; kaydetmeden sekmeyi kapatırsanız tarayıcı uyarır.</p>
       <p><b>3. Ana ekran</b> dört bölümdür: <b>Numuneler</b> (kalibratör / blank-QC / numune grupları; sağdaki "3 ⚠" kontrol bekleyen madde sayısı, "5 ✓" bulunan madde sayısı), <b>Maddeler</b> (durum noktası, RT, iyon oranı, S/N, konsantrasyon; ölçütü geçmeyen değer kırmızı), <b>pik</b> ve altta <b>kalibrasyon</b> ile <b>değerlendirme</b>. Maddeler varsayılan olarak <b>iç standarda göre gruplanır</b>: gri başlık satırı iç standarttır, altındaki girintili maddeler onu kullanır. Kalibrasyon grafiğinde kırmızı ◆ seçili numunenin eğri üzerindeki yeridir; bir <b>kalibratör noktasına tıklayınca</b> o kalibratördeki pik açılır, <i>← numuneye dön</i> ile geri gelinir. Kalibrasyon aralığı dışındaki sonuçlar yalnız bilgi olarak yazılır, "Kontrol et" yapılmaz. Değerlendirme kutularının sol şeridi yeşil = uygun, sarı = dikkat, kırmızı = ölçüt dışı, gri = hesaplanamadı. Numune tipi, seyreltme ve spike konsantrasyonu Numuneler bölümünün altındaki <i>Seçili numune ayarları</i>ndadır. Tüm sütunlar <i>☰ Diğer → Ayrıntılı sonuç tablosu</i>ndadır.</p>
       <p><b>Maddeye göre görünüm</b> (üstteki <i>Numuneye göre / Maddeye göre</i> düğmesi): solda maddeler (iç standarda göre gruplu; "6/11" = numunelerin kaçında pik var, "2 ⚠" = kontrol bekleyen kutu, ✓ = bitti). Ortada seçili maddenin tüm numunelerdeki piki küçük kutular halindedir: üstte kesikli çerçeveli <b>kalibratörler</b> (referans; tek satır, "tümünü göster" ile açılır), sonra blank, QC ve numuneler. Kutuların zaman ekseni aynıdır, kırmızı kesikli çizgi beklenen RT'dir; üst şerit rengi durumu, kırmızı değer ölçüt dışını gösterir. Alt satırda iyon oranı ve <b>beklenen orandan sapması</b> yazar (ör. "oran 28 · sapma −37%"; üzerine gelince beklenen oran ve kabul aralığı görünür). <b>⚠ ISTD %30</b> etiketi: o numunede iç standart alanı kalibratörlerdeki ortalamanın %50'sinin altında. Kutuya tıklayınca pik sağda büyük açılır; <b>elle integrasyon orada</b> mavi sınır çizgilerini sürükleyerek yapılır (Otomatik / Pik yok düğmeleri de aynı). <i>İşaretleme</i>: her kutunun sol üstünde bir kutucuk var (<kbd>Boşluk</kbd> seçili kutuyu işaretler); işaretlediklerinizi alttaki <b>Pik yok / tanımlanmadı</b> ya da <b>Onayla</b> düğmesiyle tek seferde değerlendirin. <i>Toplu işlem</i>: "pik olmayanları negatif kapat" (kalibratörler hariç; pik yok veya S/N tespit sınırının altında) ve "tüm ölçütleri geçenleri onayla"; ikisi de önce listeyi gösterip onay ister, son toplu işlem geri alınabilir, Excel'in <i>Onay</i> sütununda "toplu onay / toplu negatif / tek tek onay" yazar. <i>Otomatik pik yok</i> (☰ Diğer → Ayarlar; varsayılan açık): kalibratörler ve iç standartlar hariç, iyon oranı beklenenden <b>±%40</b> veya daha çok sapan, RT'si beklenen RT'den <b>±%1</b> veya daha çok kayan ya da konsantrasyonu <b>0.01'in altında</b> (eksiler dahil) olan sonuçlar kendiliğinden “pik yok” olur; kutuda gri “oto: …” yazar, Excel <i>Onay</i> sütununda nedeni görünür. Bir değeri 0 yapmak o kuralı kapatır. <b>⚠ 2. iyon gürültülü</b> (üzerine gelince ayrıntı): ikincil iyonun zemini net pikinin %50'si veya fazlası ya da ikincil iyon S/N'si 10'un altında; bu durumda iyon oranı güvenilmez (eşikler Ayarlar'da). Tek bir numunede geri almak için kutuyu açıp <b>Pik yok</b> düğmesine basın (o sonuçta kural bir daha uygulanmaz); onaylarsanız analist kararı olur. Elle integre ettiğiniz veya onayladığınız sonuçlara kural dokunmaz. <kbd>Enter</kbd> onaylar ve bu maddede sıradaki kontrol bekleyen kutuya, madde bitince sıradaki maddeye geçer; <kbd>←</kbd> <kbd>→</kbd> kutular, <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir.</p>
       <p><b>4.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin. Kalibrasyon sayfasında her noktanın yanındaki <i>Piki göster</i> o pike götürür; ana ekrandaki küçük eğri hemen güncellenir. <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer, <kbd>Esc</kbd> diğer sayfalardan ana ekrana döner.</p>
@@ -528,6 +540,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
 </div>
 <div id="drop" class="drop" hidden>TXT dosyalarını bırakın</div>
 <div id="toast" class="toast" hidden></div>
+<dialog id="sessDlg" class="sess" aria-labelledby="sessDlgT"></dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="core.js"></script>
@@ -593,7 +606,12 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       return { short: "kons. " + fmtConc(r.conc), long: `konsantrasyon ${fmtConc(r.conc)} (sınır: ${s.auto_neg_conc_lt} altı pik yok)` };
     return null;
   }
+  function markDirty() {
+    state.dirty = state.samples.length > 0 && !state.sessLoading;
+    $("dirtyTag").hidden = !state.dirty; $("sessSave").disabled = !state.samples.length;
+  }
   function refreshBatch(noAuto) {
+    markDirty();
     if (noAuto) { C.refreshBatch(state.samples, state.settings); return 0; }
     for (const sr of state.samples) for (const r of sr.results) if (r.autoAbsent) { r.markedAbsent = false; r.autoAbsent = null; }
     C.refreshBatch(state.samples, state.settings);
@@ -622,6 +640,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
 
   function reevaluate(sr, m) {
     const n = C.evaluateSample(sr.file, m, state.settings);
+    n.rawText = sr.rawText;
     n.sampleType = sr.sampleType; n.calLevel = sr.calLevel; n.calConc = sr.calConc; n.dilution = sr.dilution; n.spikeConc = sr.spikeConc;
     const ex = new Set(sr.results.filter((r) => r.calExcluded).map((r) => r.analyte.name));
     n.results.forEach((r) => { if (ex.has(r.analyte.name)) r.calExcluded = true; });
@@ -701,6 +720,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
         if (file.warnings.length) problems.push(f.name + ":\n  " + file.warnings.slice(0, 8).join("\n  "));
         if (!file.traces.some((t) => t.kind === "MRM")) continue;
         const sr = C.evaluateSample(file, state.method, state.settings);
+        sr.rawText = text;                                    // "Çalışmayı kaydet" için ham TXT
         const lsUnknown = String(file.sampleInfo["Sample Type"] || "").trim().startsWith("0");
         // Numune tipi dosya adından tahmin EDİLMEZ (kullanıcı kararı 08.12.2026): "1 · Kalibratör yükle" = kalibratör,
         // diğer her şey numune; blank / QC / kalibratör tipini kullanıcı "Numune tipleri" sayfasında tanımlar.
@@ -730,6 +750,147 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     catch (e) { return new TextDecoder("windows-1254").decode(buf); }
   }
   $("txtInput").addEventListener("change", (e) => { loadFiles([...e.target.files], "sample"); e.target.value = ""; });
+
+  // ------------------------------------------------- çalışmayı kaydet / aç
+  // Tek dosya (.lcms = gzip'li JSON): ham TXT'ler + numune tipleri/konsantrasyonlar + kararlar + metot + ayarlar.
+  // Dosya yalnız kullanıcının bilgisayarına yazılır. Açarken dosyadaki ayarlar ve metot kullanılır (kullanıcı kararı 08.12.2026).
+  const SESS_FORMAT = "lcms-eval-calisma";
+  function sessionData() {
+    const res = (r) => {
+      const d = {};
+      if (C.isManual(r) && r.quant) d.bounds = [r.quant.start, r.quant.end];
+      if (r.markedAbsent && !r.autoAbsent) d.absent = true;
+      if (r.reviewed) d.reviewed = true;
+      if (r.bulkApproved) d.bulkApproved = true;
+      if (r.bulkAbsent) d.bulkAbsent = true;
+      if (r.keepAuto) d.keepAuto = true;
+      if (r.calExcluded) d.calExcluded = true;
+      return Object.keys(d).length ? d : null;
+    };
+    return {
+      format: SESS_FORMAT, version: 1, savedAt: new Date().toISOString(),
+      method: { name: state.method.name, text: C.methodToCsv(state.method) },
+      settings: Object.assign({}, state.settings), levelConc: state.levelConc,
+      ui: { mode: state.mode, an: state.an, si: state.si },
+      samples: state.samples.map((sr) => ({
+        fileName: sr.file.fileName, text: sr.rawText, sampleType: sr.sampleType, calLevel: sr.calLevel, calConc: sr.calConc,
+        dilution: sr.dilution, spikeConc: sr.spikeConc,
+        results: Object.fromEntries(sr.results.map((r) => [r.analyte.name, res(r)]).filter(([, d]) => d)),
+      })),
+    };
+  }
+  async function gzipBlob(text) {
+    if (typeof CompressionStream === "undefined") return new Blob([text], { type: "application/json" });
+    return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  }
+  async function readSessionText(f) {
+    const buf = new Uint8Array(await f.arrayBuffer());
+    if (buf[0] === 0x1f && buf[1] === 0x8b) {
+      if (typeof DecompressionStream === "undefined") throw new Error("bu tarayıcı sıkıştırılmış dosyayı açamıyor (Chrome, Edge veya Firefox'un güncel sürümünü kullanın)");
+      return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    }
+    return new TextDecoder("utf-8").decode(buf);
+  }
+  async function saveSession() {
+    if (!state.samples.length) return false;
+    if (state.samples.some((sr) => typeof sr.rawText !== "string")) { toast("Kaydedilemedi: bazı dosyaların ham verisi yok; dosyaları yeniden yükleyin."); return false; }
+    toast("Çalışma hazırlanıyor…"); await new Promise((r) => setTimeout(r, 0));
+    const blob = await gzipBlob(JSON.stringify(sessionData()));
+    const d = new Date(), pad = (n) => String(n).padStart(2, "0");
+    const name = `LCMS_calisma_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.lcms`;
+    const done = () => { state.dirty = false; $("dirtyTag").hidden = true; toast(`Kaydedildi: ${name} (${state.samples.length} dosya, ${(blob.size / 1048576).toFixed(1)} MB)`); return true; };
+    const dl = await downloadsP;
+    if (!dl && window.showSaveFilePicker) {     // Chrome / Edge: klasörü siz seçersiniz
+      try {
+        const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "LCMS Eval çalışma dosyası", accept: { "application/octet-stream": [".lcms"] } }] });
+        const w = await h.createWritable(); await w.write(blob); await w.close(); return done();
+      } catch (e) { if (e && e.name === "AbortError") return false; /* izin yoksa indirmeye düş */ }
+    }
+    await saveFile(name, blob); return done();
+  }
+  $("sessSave").addEventListener("click", saveSession);
+  $("sessInput").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) openSessionFile(f); });
+
+  async function openSessionFile(f) {
+    let o;
+    try { o = JSON.parse(await readSessionText(f)); }
+    catch (err) { showWarn(`Çalışma dosyası açılamadı (${f.name}): ${err.message}`); return; }
+    if (!o || o.format !== SESS_FORMAT || !Array.isArray(o.samples)) { showWarn(`${f.name} bir LCMS Eval çalışma dosyası değil.`); return; }
+    const typeN = (t) => o.samples.filter((x) => x.sampleType === t).length;
+    const cnt = (k) => o.samples.reduce((n, x) => n + Object.values(x.results || {}).filter((d) => d[k]).length, 0);
+    const nm = (o.method && o.method.text) ? C.loadMethod(o.method.text, o.method.name).analytes.length : 0;
+    const t = o.savedAt ? new Date(o.savedAt) : null;
+    const dlg = $("sessDlg");
+    dlg.innerHTML = `<h3 id="sessDlgT">📂 Çalışma dosyası: ${esc(f.name)}</h3><table>` +
+      `<tr><td>Kaydedilme</td><td>${t ? esc(t.toLocaleString("tr-TR")) : "—"}</td></tr>` +
+      `<tr><td>Metot</td><td>${esc(o.method ? o.method.name : "—")} (${nm} madde)</td></tr>` +
+      `<tr><td>Dosyalar</td><td>${typeN("cal")} kalibratör · ${typeN("blank")} blank · ${typeN("qc")} QC · ${o.samples.length - typeN("cal") - typeN("blank") - typeN("qc")} numune / diğer</td></tr>` +
+      `<tr><td>Kararlar</td><td>${cnt("reviewed")} onay · ${cnt("absent")} pik yok · ${cnt("bounds")} elle integrasyon</td></tr></table>` +
+      `<p class="note" style="margin:0 0 10px">Dosyadaki ayarlar ve metot kullanılır; sonuçlar kaydettiğiniz gibi çıkar.</p>` +
+      (state.samples.length ? `<div class="warnbox">Şu an açık olan çalışma kapanacak.${state.dirty ? " <b>Kaydetmediğiniz değişiklikler var</b> — önce kaydetmek isteyebilirsiniz." : ""}</div>` : "") +
+      `<div class="row"><button data-s="no">Vazgeç</button>${state.samples.length && state.dirty ? '<button data-s="save">Önce şu ankini kaydet</button>' : ""}<button class="primary" data-s="yes">Aç</button></div>`;
+    dlg.onclick = async (ev) => {
+      const b = ev.target.closest("[data-s]"); if (!b) return;
+      if (b.dataset.s === "no") { dlg.close(); return; }
+      if (b.dataset.s === "save") { if (await saveSession()) { const x = dlg.querySelector('[data-s="save"]'); if (x) x.remove(); const w = dlg.querySelector(".warnbox"); if (w) w.textContent = "Şu anki çalışma kaydedildi; açılınca kapanacak."; } return; }
+      dlg.close(); await applySession(o, f.name);
+    };
+    dlg.showModal();
+  }
+
+  async function applySession(o, fname) {
+    state.sessLoading = true;
+    try {
+      // 1) ayarlar: dosyadakiler
+      state.settings = Object.assign({}, ALL_DEFAULTS);
+      for (const k of Object.keys(ALL_DEFAULTS)) if (o.settings && k in o.settings) state.settings[k] = o.settings[k];
+      persistSettings(); renderSettings();
+      // 2) metot: dosyadaki; listede aynı adla aynısı yoksa "(çalışma dosyasından)" adıyla eklenir
+      state.samples = []; state.si = -1; state.cur = null; state.checked = new Set(); state.bulkUndo = null;
+      if (o.method && o.method.text) {
+        const same = state.store.list.find((e) => e.name === o.method.name && C.methodToCsv(C.loadMethod(e.text, e.name)) === o.method.text);
+        let name = same ? same.name : `${o.method.name} (çalışma dosyasından)`;
+        if (!same) {
+          const ex = state.store.list.find((e) => e.name === name);
+          if (ex && C.methodToCsv(C.loadMethod(ex.text, ex.name)) !== o.method.text) name = `${o.method.name} (çalışma ${(o.savedAt || "").slice(0, 10)})`;
+          addMethod(name, o.method.text);
+        } else activateMethod(name);
+      }
+      if (!state.method) throw new Error("metot yok");
+      // 3) dosyalar
+      state.levelConc = o.levelConc || {};
+      const out = [], problems = [];
+      for (const [k, x] of o.samples.entries()) {
+        if (o.samples.length > 5) { toast(`Dosyalar okunuyor: ${k + 1} / ${o.samples.length}`); await new Promise((r) => setTimeout(r, 0)); }
+        try {
+          const file = C.readLabSolutions(x.text, x.fileName);
+          const sr = C.evaluateSample(file, state.method, state.settings);
+          Object.assign(sr, { rawText: x.text, sampleType: x.sampleType, calLevel: x.calLevel, calConc: x.calConc, dilution: x.dilution || 1, spikeConc: x.spikeConc });
+          for (const r of sr.results) {
+            const d = (x.results || {})[r.analyte.name]; if (!d) continue;
+            if (d.bounds && r.quantTrace) C.setQuantBounds(r, d.bounds[0], d.bounds[1], state.settings);
+            r.markedAbsent = !!d.absent; r.reviewed = !!d.reviewed; r.bulkApproved = !!d.bulkApproved; r.bulkAbsent = !!d.bulkAbsent;
+            r.keepAuto = !!d.keepAuto; r.calExcluded = !!d.calExcluded;
+          }
+          out.push(sr);
+        } catch (e) { problems.push(`${x.fileName}: okunamadı (${e.message})`); }
+      }
+      state.samples = out; state.typesPending = false;
+      syncConcOverrides();
+      refreshBatch();
+      showWarn(problems.length ? "Çalışma dosyası uyarıları:\n" + problems.join("\n") : "");
+      // 4) ekranı kaldığı yerden aç
+      const ui = o.ui || {};
+      state.si = state.samples[ui.si] ? ui.si : state.samples.length ? 0 : -1;
+      state.an = ui.an || null;
+      renderAll(); renderTypes();
+      setMode(ui.mode === "analyte" ? "analyte" : "sample");
+      if (ui.mode === "analyte" && state.an && anNames().includes(state.an)) selectAnalyte(state.an);
+      toast(`Çalışma açıldı: ${fname} (${state.samples.length} dosya)`);
+    } catch (e) { showWarn("Çalışma dosyası açılamadı: " + e.message); }
+    finally { state.sessLoading = false; state.dirty = false; $("dirtyTag").hidden = true; $("sessSave").disabled = !state.samples.length; }
+  }
+  window.addEventListener("beforeunload", (e) => { if (state.dirty && state.samples.length) { e.preventDefault(); e.returnValue = ""; } });
   $("calInput").addEventListener("change", (e) => { loadFiles([...e.target.files], "cal"); e.target.value = ""; });
   $("methodTxtInput").addEventListener("change", async (e) => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -763,6 +924,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   window.addEventListener("drop", (e) => {
     e.preventDefault(); dragDepth = 0; $("drop").hidden = true;
     const fs = [...e.dataTransfer.files];
+    const sess = fs.find((f) => /\.lcms$/i.test(f.name));
+    if (sess) { openSessionFile(sess); return; }
     const csv = fs.filter((f) => /\.csv$/i.test(f.name)), txt = fs.filter((f) => !/\.csv$/i.test(f.name));
     if (txt.length) loadFiles(txt);
     if (csv.length && !txt.length) toast("Metot dosyası için 'Metot CSV yükle' düğmesini kullanın.");
@@ -806,7 +969,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   }
 
   function renderAll() {
-    $("exportBtn").disabled = !state.samples.length;
+    $("exportBtn").disabled = !state.samples.length; $("sessSave").disabled = !state.samples.length;
     renderSamples(); renderTable(); renderMatrix(); renderRefs(); renderCalWarn();
     if (!$("view-method").hidden) renderMethod();
     if (!$("view-calib").hidden) renderCalib();
@@ -1359,7 +1522,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   $("btnApprove").addEventListener("click", approveNext);
   function approveNext() {
     const r = state.cur; if (!r) return;
-    adoptAuto(r); r.reviewed = true; r.bulkApproved = false;
+    adoptAuto(r); r.reviewed = true; r.bulkApproved = false; markDirty();
     if (state.mode === "analyte") { approveNextAnalyte(); return; }
     const rs = visibleResults(), i = rs.indexOf(r);
     if (state.onlyReview) { renderTable(); const rs2 = visibleResults(); if (rs2.length) selectResult(rs2[Math.min(i, rs2.length - 1)], true); }

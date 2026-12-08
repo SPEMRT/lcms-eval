@@ -137,7 +137,9 @@ Excel "Sonuçlar"da yeni **Onay** sütunu (`approvalTxt`: toplu onay / toplu neg
 Enter → maddede sıradaki bekleyen kutu, madde bitince sıradaki bekleyen madde; ←→ kutu, ↑↓ madde.
 **08.12.2026:** kutularda sol üstte işaret kutucuğu (`state.checked`, `toggleCheck`, Boşluk tuşu); alt çubukta
 "İşaretli n kutu: Pik yok / tanımlanmadı · Onayla · İşaretleri kaldır" (geri alınabilir; Excel Onay = toplu negatif / toplu onay). Sağda büyük açık olan kutu durum rengiyle kalın çerçeve
-(yeşil uygun/onaylı, kırmızı kontrol, gri negatif) + "sağda açık ▶" etiketi (yalnız CSS).
+(yeşil uygun/onaylı, kırmızı kontrol, gri negatif) + "sağda açık ▶" etiketi (yalnız CSS). Kutu alt satırı iki satır: "RT · S/N" ve
+"oran x · sapma ±y%" (beklenen/referans orandan göreli sapma `r.ion.deviation`; tooltip: beklenen oran + kabul aralığı).
+Beklenen RT çizgisi küçük kutularda ve büyük grafikte **kırmızı kesikli** (kullanıcı isteği 08.12.2026).
 Masaüstü (`gui.py`) sürümüne eklenmedi. Test: sentetik TXT'lerle Playwright (Türkçe adlı dosyalarda `setInputFiles`
 yol yerine buffer ver; yoksa sessizce atlanıyor).
 Önerilen diğer özellikler (kullanıcıya sunuldu, sıra: madde odaklı + toplu işlem önce): seri kabul paneli (kalibrasyon,

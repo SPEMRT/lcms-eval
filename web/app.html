@@ -153,6 +153,16 @@ tr.row[aria-selected="true"] td { background: var(--sel); }
 .pad p { margin: 0; max-width: 75ch; line-height: 1.5; }
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 6px; font-size: 13px; z-index: 50; max-width: calc(100% - 32px); }
+.calsug { display: flex; flex-direction: column; gap: 6px; }
+.calsug .cmp { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.calsug .cmp > div { background: var(--surface-2); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.calsug .cmp b { font-family: var(--mono); } .calsug .bad { color: var(--err-fg); } .calsug .ok { color: var(--ok-fg); font-weight: 600; }
+.calfail { background: var(--err-bg); color: var(--err-fg); border-radius: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
+.ctag { font-size: 11px; border-radius: 10px; padding: 0 6px; font-weight: 600; white-space: nowrap; margin-left: auto; margin-right: 6px; }
+.ctag.w { background: var(--warn-bg); color: var(--warn-fg); } .ctag.e { background: var(--err-bg); color: var(--err-fg); }
+#calPoints tr.lvh td { background: var(--surface-2); font-weight: 600; font-size: 12.5px; }
+#calPoints tr.lvbad td { background: var(--err-bg); color: var(--err-fg); }
+#calPoints .why { color: var(--err-fg); font-weight: 600; font-size: 12.5px; white-space: normal; }
 .dirty { font-size: 12px; color: var(--warn-fg); background: var(--warn-bg); border-radius: 12px; padding: 3px 9px; font-weight: 600; white-space: nowrap; }
 dialog.sess { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); padding: 16px 18px; max-width: 620px; width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
 dialog.sess::backdrop { background: rgba(0,0,0,.3); }
@@ -469,6 +479,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       <div><span class="side-h">Madde</span><div class="cal-list" id="calAnalytes"></div></div>
       <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
         <div class="chart-head"><h2 id="calTitle">Kalibrasyon eğrisi</h2><span class="sub" id="calSub"></span></div>
+        <div id="calSugBox" class="calsug" hidden></div>
         <div class="legend" id="calLegend"></div>
         <div class="cal-box"><canvas id="calChart" aria-label="Kalibrasyon eğrisi"></canvas></div>
         <div class="cal-eq" id="calEq"></div>
@@ -530,6 +541,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       <p><b>3. Ana ekran</b> dört bölümdür: <b>Numuneler</b> (kalibratör / blank-QC / numune grupları; sağdaki "3 ⚠" kontrol bekleyen madde sayısı, "5 ✓" bulunan madde sayısı), <b>Maddeler</b> (durum noktası, RT, iyon oranı, S/N, konsantrasyon; ölçütü geçmeyen değer kırmızı), <b>pik</b> ve altta <b>kalibrasyon</b> ile <b>değerlendirme</b>. Maddeler varsayılan olarak <b>iç standarda göre gruplanır</b>: gri başlık satırı iç standarttır, altındaki girintili maddeler onu kullanır. Kalibrasyon grafiğinde kırmızı ◆ seçili numunenin eğri üzerindeki yeridir; bir <b>kalibratör noktasına tıklayınca</b> o kalibratördeki pik açılır, <i>← numuneye dön</i> ile geri gelinir. Kalibrasyon aralığı dışındaki sonuçlar yalnız bilgi olarak yazılır, "Kontrol et" yapılmaz. Değerlendirme kutularının sol şeridi yeşil = uygun, sarı = dikkat, kırmızı = ölçüt dışı, gri = hesaplanamadı. Numune tipi, seyreltme ve spike konsantrasyonu Numuneler bölümünün altındaki <i>Seçili numune ayarları</i>ndadır. Tüm sütunlar <i>☰ Diğer → Ayrıntılı sonuç tablosu</i>ndadır.</p>
       <p><b>Maddeye göre görünüm</b> (üstteki <i>Numuneye göre / Maddeye göre</i> düğmesi): solda maddeler (iç standarda göre gruplu; "6/11" = numunelerin kaçında pik var, "2 ⚠" = kontrol bekleyen kutu, ✓ = bitti). Ortada seçili maddenin tüm numunelerdeki piki küçük kutular halindedir: üstte kesikli çerçeveli <b>kalibratörler</b> (referans; tek satır, "tümünü göster" ile açılır), sonra blank, QC ve numuneler. Kutuların zaman ekseni aynıdır, kırmızı kesikli çizgi beklenen RT'dir; üst şerit rengi durumu, kırmızı değer ölçüt dışını gösterir. Alt satırda iyon oranı ve <b>beklenen orandan sapması</b> yazar (ör. "oran 28 · sapma −37%"; üzerine gelince beklenen oran ve kabul aralığı görünür). <b>⚠ ISTD %30</b> etiketi: o numunede iç standart alanı kalibratörlerdeki ortalamanın %50'sinin altında. Kutuya tıklayınca pik sağda büyük açılır; <b>elle integrasyon orada</b> mavi sınır çizgilerini sürükleyerek yapılır (Otomatik / Pik yok düğmeleri de aynı). <i>İşaretleme</i>: her kutunun sol üstünde bir kutucuk var (<kbd>Boşluk</kbd> seçili kutuyu işaretler); işaretlediklerinizi alttaki <b>Pik yok / tanımlanmadı</b> ya da <b>Onayla</b> düğmesiyle tek seferde değerlendirin. <i>Toplu işlem</i>: "pik olmayanları negatif kapat" (kalibratörler hariç; pik yok veya S/N tespit sınırının altında) ve "tüm ölçütleri geçenleri onayla"; ikisi de önce listeyi gösterip onay ister, son toplu işlem geri alınabilir, Excel'in <i>Onay</i> sütununda "toplu onay / toplu negatif / tek tek onay" yazar. <i>Otomatik pik yok</i> (☰ Diğer → Ayarlar; varsayılan açık): kalibratörler ve iç standartlar hariç, iyon oranı beklenenden <b>±%40</b> veya daha çok sapan, RT'si beklenen RT'den <b>±%1</b> veya daha çok kayan ya da konsantrasyonu <b>0.01'in altında</b> (eksiler dahil) olan sonuçlar kendiliğinden “pik yok” olur; kutuda gri “oto: …” yazar, Excel <i>Onay</i> sütununda nedeni görünür. Bir değeri 0 yapmak o kuralı kapatır. <b>⚠ 2. iyon gürültülü</b> (üzerine gelince ayrıntı): ikincil iyonun zemini net pikinin %50'si veya fazlası ya da ikincil iyon S/N'si 10'un altında; bu durumda iyon oranı güvenilmez (eşikler Ayarlar'da). Tek bir numunede geri almak için kutuyu açıp <b>Pik yok</b> düğmesine basın (o sonuçta kural bir daha uygulanmaz); onaylarsanız analist kararı olur. Elle integre ettiğiniz veya onayladığınız sonuçlara kural dokunmaz. <kbd>Enter</kbd> onaylar ve bu maddede sıradaki kontrol bekleyen kutuya, madde bitince sıradaki maddeye geçer; <kbd>←</kbd> <kbd>→</kbd> kutular, <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir.</p>
       <p><b>4.</b> Mavi = quantifier, turuncu = qualifier. Gölgeli bölge entegre edilen alan, ince çizgi baseline'dır. Dikey kenar çizgilerini sürükleyerek sınırları değiştirin. Kalibrasyon sayfasında her noktanın yanındaki <i>Piki göster</i> o pike götürür; ana ekrandaki küçük eğri hemen güncellenir. <kbd>↑</kbd> <kbd>↓</kbd> maddeler arasında gezinir, <kbd>Enter</kbd> onaylayıp sonrakine geçer, <kbd>Esc</kbd> diğer sayfalardan ana ekrana döner.</p>
+      <p><b>Kalibrasyon ayıklama önerisi.</b> Aynı seviyeyi birkaç kez enjekte ettiyseniz (tekrarlar ayrı nokta olarak eğriye girer), program kötü tekrarları <b>önerir</b>: önce ISTD alanı tekrarların ortancasından çok farklı olan (enjeksiyon sorunu), sonra geri hesap sapması sınırı en çok aşan nokta teker teker çıkarılır. Her seviyede en az 2 tekrar (Ayarlar'da 1 yapılabilir, kırmızı uyarı verir), noktaların en az %75'i ve en az 5 seviye kalır; sağlanamazsa madde <b>kabul edilemez</b> olarak işaretlenir ve hiçbir nokta önerilmez. R² nokta seçiminde kullanılmaz. Önerilen noktalar grafikte kırmızı ✕, tabloda "öneri: çıkar — neden" ile görünür; <i>Bu maddede önerileri uygula</i>, <i>Önerileri yoksay</i> ya da sarı şeritteki <i>Tüm önerileri uygula</i> ile karar verirsiniz. Ayarlar'daki <i>otomatik uygula</i> açıksa öneriler yüklemede kendiliğinden uygulanır. "Eğriye dahil" kutucuğuyla elle geri alabilirsiniz. Excel "Kalibrasyon" sayfasında çıkarılan noktalar, nedenleri ve kullanılan kural yazılır.</p>
       <p><b>Tek pencere:</b> pik sınırları yalnız quantifier'da bulunur (Savitzky–Golay ile yumuşatılmış sinyalde apeksten iki yana; sinyal, pikin iki yanında ayrı ölçülen gerçek zeminin üstünde apeks yüksekliğinin %5'ine inince, vadide ya da arama penceresinin kenarında durur). Aynı başlangıç/bitiş ve aynı baz çizgisi yöntemi qualifier'a uygulanır; qualifier'da ayrıca pik aranmaz.</p>
       <p><b>Hesap:</b> alan = başlangıç–bitiş arası vadiden vadiye doğrusal baz çizgisi (uç değerler sınır etrafındaki 3 noktanın ortalaması, baz altı 0'a kırpılır) üzerinde ham sinyalin trapez integrali, birim intensity × saniye. LabSolutions karşılaştırması tek nokta/kırpmasız modda yapılır (aynı sınırlarda &lt; %0.2 fark). İyon oranı = qual / quant × 100. Referans oran, tipi <b>Kalibratör</b> olan numunelerin ortalamasıdır (numune tipi "Seçili numune ayarları"ndan değiştirilir); ölçülen oran referansın ±%30'u (Ayarlar'dan değiştirilebilir) içindeyse PASS, dışındaysa FAIL, hesaplanamıyorsa NA.</p>
       <p><b>Geri kazanım:</b> Spike'lı matriksi <b>QC / Spike</b> yapın ve "Seçili numune ayarları"nda eklenen konsantrasyonu girin. Geri kazanım = (bulunan − blank matriks ortalaması) / eklenen × 100; kabul aralığı Ayarlar'dan (%70–120). İyon oranı referansı Ayarlar'dan (tümü) veya Metot sayfasından (madde bazında) "spike'lı matriks ortalaması" yapılabilir.</p>
@@ -564,7 +576,9 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   // Otomatik "pik yok" kuralları (kullanıcı isteği 08.12.2026; yalnız arayüz, çekirdek aynı). 0 = kural kapalı.
   const AUTO_DEFAULTS = { auto_neg_ratio_pct: 40, auto_neg_rt_pct: 1, auto_neg_conc_lt: 0.01,
     // "İkincil iyon gürültülü" uyarısı (kullanıcı isteği 08.12.2026; yalnız arayüz): zemin net pikin %50'si veya fazlası ya da qual S/N < 10
-    qual_noisy_bg_pct: 50, qual_noisy_sn: 10 };
+    qual_noisy_bg_pct: 50, qual_noisy_sn: 10,
+    // Kalibrasyon ayıklama önerisi (kullanıcı onaylı taslak 12.12.2026; yalnız arayüz)
+    cal_istd_rep_pct: 30, cal_rep_rsd_pct: 15, cal_min_reps: 2, cal_keep_pct: 75, cal_min_levels: 5, cal_auto_apply: false };
   const ALL_DEFAULTS = Object.assign({}, C.DEFAULT_SETTINGS, AUTO_DEFAULTS);
   const state = { method: null, settings: Object.assign({}, ALL_DEFAULTS), samples: [], si: -1, cur: null, onlyReview: false, hideIstd: true, groupIstd: true, view: null, drag: null,
     mode: "sample", an: null, gridFilter: "all", bulkUndo: null };
@@ -611,7 +625,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     $("dirtyTag").hidden = !state.dirty; $("sessSave").disabled = !state.samples.length;
   }
   function refreshBatch(noAuto) {
-    markDirty();
+    markDirty(); state.batchVer = (state.batchVer || 0) + 1;
     if (noAuto) { C.refreshBatch(state.samples, state.settings); return 0; }
     for (const sr of state.samples) for (const r of sr.results) if (r.autoAbsent) { r.markedAbsent = false; r.autoAbsent = null; }
     C.refreshBatch(state.samples, state.settings);
@@ -642,8 +656,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const n = C.evaluateSample(sr.file, m, state.settings);
     n.rawText = sr.rawText;
     n.sampleType = sr.sampleType; n.calLevel = sr.calLevel; n.calConc = sr.calConc; n.dilution = sr.dilution; n.spikeConc = sr.spikeConc;
-    const ex = new Set(sr.results.filter((r) => r.calExcluded).map((r) => r.analyte.name));
-    n.results.forEach((r) => { if (ex.has(r.analyte.name)) r.calExcluded = true; });
+    const old = new Map(sr.results.map((r) => [r.analyte.name, r]));
+    n.results.forEach((r) => { const o = old.get(r.analyte.name); if (o) { r.calExcluded = !!o.calExcluded; r.calManual = !!o.calManual; r.calAuto = o.calAuto || null; } });
     return n;
   }
   // -------------------------------------------------------------- metot
@@ -736,7 +750,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       } catch (e) { problems.push(f.name + ": okunamadı (" + e.message + ")"); }
     }
     syncConcOverrides();
-    const nAuto = refreshBatch();
+    let nAuto = refreshBatch();
+    if (mode === "cal" && autoApplyCal()) nAuto = state.autoCount || 0;
     if (unknownAsSample.length) problems.unshift(`${unknownAsSample.length} dosya LabSolutions'ta "Unknown" (numune) olarak kayıtlı; kalibratör değil, numune olarak eklendi:\n  ` + [...new Set(unknownAsSample)].join(", "));
     showWarn(problems.length ? "Dosya uyarıları:\n" + problems.join("\n\n") : "");
     if (state.si < 0 && state.samples.length) state.si = 0;
@@ -765,6 +780,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       if (r.bulkAbsent) d.bulkAbsent = true;
       if (r.keepAuto) d.keepAuto = true;
       if (r.calExcluded) d.calExcluded = true;
+      if (r.calManual) d.calManual = true;
+      if (r.calAuto) d.calAuto = r.calAuto;
       return Object.keys(d).length ? d : null;
     };
     return {
@@ -870,7 +887,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
             const d = (x.results || {})[r.analyte.name]; if (!d) continue;
             if (d.bounds && r.quantTrace) C.setQuantBounds(r, d.bounds[0], d.bounds[1], state.settings);
             r.markedAbsent = !!d.absent; r.reviewed = !!d.reviewed; r.bulkApproved = !!d.bulkApproved; r.bulkAbsent = !!d.bulkAbsent;
-            r.keepAuto = !!d.keepAuto; r.calExcluded = !!d.calExcluded;
+            r.keepAuto = !!d.keepAuto; r.calExcluded = !!d.calExcluded; r.calManual = !!d.calManual; r.calAuto = d.calAuto || null;
           }
           out.push(sr);
         } catch (e) { problems.push(`${x.fileName}: okunamadı (${e.message})`); }
@@ -997,7 +1014,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   }
   function batchChanged() {
     syncConcOverrides();
-    refreshBatch(); renderSamples(); renderTable(); renderMatrix(); renderRefs(); renderCalWarn();
+    refreshBatch(); autoApplyCal(); renderSamples(); renderTable(); renderMatrix(); renderRefs(); renderCalWarn();
     if (!$("view-method").hidden) renderMethod();
     if (!$("view-calib").hidden) renderCalib();
     renderTypes();
@@ -1439,6 +1456,132 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
   });
 
   // ----------------------------------------- kalibrasyon uyarı şeridi (üstte)
+  // ---------------------------------------------- kalibrasyon ayıklama önerisi
+  // Kural (kullanıcı onaylı, 12.12.2026): 1) seviyede ≥3 tekrar varsa ISTD alanı tekrarların ortancasından ±cal_istd_rep_pct
+  // dışında olan tekrar "enjeksiyon sorunu"; 2) eğri kurulur, geri hesap sapması sınırı (±cal_accuracy_pct, en düşükte
+  // ±cal_accuracy_lloq_pct) en çok aşan TEK nokta çıkarılır, eğri yeniden kurulur, tekrar; 3) bir çıkarma seviyede
+  // cal_min_reps'ten az tekrar, noktaların cal_keep_pct'sinden azı ya da cal_min_levels'tan az seviye bırakacaksa yapılmaz →
+  // madde "kabul edilemez", hiç nokta önerilmez. R²'ye bakılarak nokta seçilmez. Analistin elle değiştirdiği noktalar
+  // (r.calManual) olduğu gibi kalır ve aday değildir.
+  function calRuleText() {
+    const s = state.settings;
+    return `Geri hesap sapması ±%${s.cal_accuracy_pct} (en düşük seviyede ±%${s.cal_accuracy_lloq_pct}); ` +
+      (s.cal_istd_rep_pct > 0 ? `≥3 tekrarlı seviyede ISTD alanı tekrarların ortancasından ±%${s.cal_istd_rep_pct} farklı tekrar çıkarılır; ` : "") +
+      `sınırı en çok aşan nokta teker teker çıkarılır ve eğri her seferinde yeniden kurulur; her seviyede en az ${s.cal_min_reps} tekrar, ` +
+      `noktaların en az %${s.cal_keep_pct}'i ve en az ${s.cal_min_levels} seviye kalır; sağlanamazsa kalibrasyon kabul edilemez. Nokta seçiminde R² kullanılmaz.`;
+  }
+  function calSuggestFor(a) {
+    const s = state.settings, cals = calSamples().filter((sr) => sr.calConc !== null && sr.calConc !== undefined);
+    const pts = [];
+    for (const sr of cals) {
+      const r = sr.results.find((x) => x.analyte.name === a.name); if (!r) continue;
+      const found = r.quant && !r.markedAbsent && C.status(r) !== "Pik bulunamadı";
+      const y = found ? C.calResponse(r) : null, x = C.nominal(sr, a);
+      if (y === null || x === null || !isFinite(y)) continue;
+      pts.push({ sr, r, x, y, istd: r.istdArea, manual: !!r.calManual, inc: r.calManual ? !r.calExcluded : true, why: null, short: null });
+    }
+    const fit = (list) => C.CAL.fit(list.map((p) => p.x), list.map((p) => p.y), s.cal_model, s.cal_weighting);
+    const levelsOf = (list) => { const m = new Map(); for (const p of list) { const k = +p.x.toPrecision(10); if (!m.has(k)) m.set(k, []); m.get(k).push(p); } return m; };
+    const stats = (list) => {
+      const used = list.filter((p) => p.inc), c = fit(used); let nOut = 0;
+      if (c) for (const p of used) { const bc = C.CAL.inverse(c, p.y); const lim = C.CAL.accuracyLimit(p.x, c.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct); if (bc === null || Math.abs(100 * bc / p.x - 100) > lim) nOut++; }
+      return { c, n: used.length, nOut };
+    };
+    const allLv = levelsOf(pts), total = pts.length;
+    const canDrop = (p) => {
+      const left = pts.filter((q) => q.inc && q !== p);
+      const lv = levelsOf(left), myLv = lv.get(+p.x.toPrecision(10)) || [];
+      const origN = allLv.get(+p.x.toPrecision(10)).length;
+      if (myLv.length < Math.min(s.cal_min_reps, origN)) return "seviyede en az tekrar";
+      if (!myLv.length && lv.size < s.cal_min_levels) return "en az seviye";
+      if (left.length < total * s.cal_keep_pct / 100 - 1e-9) return "kalan nokta oranı";
+      return null;
+    };
+    const res = { a, pts, before: null, after: null, status: "ok", fail: null, levels: [] };
+    // şu anki durum (uygulanmış hâli)
+    { const used = pts.filter((p) => !p.r.calExcluded), c = fit(used); let nOut = 0;
+      if (c) for (const p of used) { const bc = C.CAL.inverse(c, p.y), lim = C.CAL.accuracyLimit(p.x, c.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct); if (bc === null || Math.abs(100 * bc / p.x - 100) > lim) nOut++; }
+      res.before = { c, n: used.length, nOut }; }
+    if (allLv.size < 2) { res.status = "none"; return res; }
+    // 1) ISTD: ≥3 tekrarlı seviyede ortancadan sapan tekrar
+    if (s.cal_istd_rep_pct > 0) for (const [, lv] of allLv) {
+      const withI = lv.filter((p) => p.istd > 0); if (withI.length < 3) continue;
+      const med = C.median(withI.map((p) => p.istd));
+      const cand = withI.filter((p) => !p.manual && p.inc).map((p) => [p, 100 * (p.istd / med - 1)]).filter(([, d]) => Math.abs(d) > s.cal_istd_rep_pct).sort((u, v) => Math.abs(v[1]) - Math.abs(u[1]));
+      for (const [p, d] of cand) {
+        if (canDrop(p)) continue;
+        p.inc = false; p.short = `ISTD ${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(0)}%`;
+        p.why = `ISTD alanı tekrarların ortancasından %${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(0)} farklı (sınır ±%${s.cal_istd_rep_pct}) → enjeksiyon sorunu`;
+      }
+    }
+    // 2) geri hesap: en kötü tek nokta, yeniden kur
+    for (let guard = 0; guard < pts.length; guard++) {
+      const used = pts.filter((p) => p.inc), c = fit(used); if (!c) break;
+      let worst = null, wScore = 1, wDev = 0, wLim = 0;
+      for (const p of used) {
+        const bc = C.CAL.inverse(c, p.y), lim = C.CAL.accuracyLimit(p.x, c.xmin, s.cal_accuracy_pct, s.cal_accuracy_lloq_pct);
+        const dev = bc === null ? Infinity : 100 * bc / p.x - 100, score = Math.abs(dev) / lim;
+        if (score > wScore) { worst = p; wScore = score; wDev = dev; wLim = lim; }
+      }
+      if (!worst) break;
+      const fmtD = isFinite(wDev) ? `%${wDev >= 0 ? "+" : "−"}${Math.abs(wDev).toFixed(0)}` : "hesaplanamadı";
+      if (worst.manual) { res.status = "fail"; res.fail = `${fmtConc(worst.x)} noktası (elle dahil ettiğiniz) sınır dışında: sapma ${fmtD}`; break; }
+      const why = canDrop(worst);
+      if (why) {
+        res.status = "fail";
+        const nGone = pts.filter((q) => !q.manual && !q.inc).length;
+        res.fail = `${fmtConc(worst.x)}${unitTxt()} seviyesinde bir nokta sınır dışında (sapma ${fmtD}, sınır ±%${wLim}) ama çıkarılırsa ${why === "seviyede en az tekrar" ? `o seviyede ${s.cal_min_reps} tekrardan az kalır` : why === "en az seviye" ? `${s.cal_min_levels} seviyeden az kalır` : `noktaların %${s.cal_keep_pct}'inden azı kalır`}` +
+          (nGone ? ` (kurala göre önce ${nGone} nokta çıkarılmıştı)` : "") +
+          (s.cal_weighting === "none" ? ". Eğri ağırlıksız: geniş aralıkta düşük seviyeler sapabilir, 1/x ağırlıklandırmayı deneyin (Ayarlar → Kalibrasyon ağırlığı)" : "");
+        break;
+      }
+      worst.inc = false; worst.short = `sapma ${fmtD}`;
+      worst.why = `geri hesap sapması ${fmtD} (${wLim === s.cal_accuracy_lloq_pct && wLim !== s.cal_accuracy_pct ? "en düşük seviyede " : ""}sınır ±%${wLim})`;
+    }
+    if (res.status === "fail") for (const p of pts) if (!p.manual) { p.inc = true; p.why = null; p.short = null; }   // kabul edilemez: öneri yok
+    res.after = stats(pts);
+    // seviye özeti (öneri uygulanmış hâliyle)
+    for (const [x, lv] of [...levelsOf(pts)].sort((u, v) => u[0] - v[0])) {
+      const kept = lv.filter((p) => p.inc), ys = kept.map((p) => p.y);
+      const mean = ys.reduce((u, v) => u + v, 0) / (ys.length || 1);
+      const rsd = ys.length >= 2 && mean ? 100 * Math.sqrt(ys.reduce((u, v) => u + (v - mean) ** 2, 0) / (ys.length - 1)) / Math.abs(mean) : null;
+      res.levels.push({ x, n: lv.length, kept: kept.length, rsd, rsdBad: rsd !== null && rsd > s.cal_rep_rsd_pct, single: lv.length >= 2 && kept.length === 1 });
+    }
+    res.suggest = pts.filter((p) => !p.manual && !p.inc);
+    res.pending = pts.filter((p) => !p.manual && (p.inc === !!p.r.calExcluded)).length;   // öneriyle uygulanmış hâl farklı
+    if (res.status === "ok" && res.suggest.length) res.status = "suggest";
+    return res;
+  }
+  function calSuggestAll() {
+    if (state.calSug && state.calSug.ver === state.batchVer) return state.calSug.list;
+    const list = state.method ? state.method.analytes.filter((a) => !C.isIstd(a)).map(calSuggestFor) : [];
+    state.calSug = { ver: state.batchVer, list };
+    return list;
+  }
+  // öneriyi uygula: manuel olmayan her nokta öneriye göre dahil/çıkarılır
+  function applyCalSuggest(names, by) {
+    let n = 0;
+    for (const res of calSuggestAll()) {
+      if (names && !names.includes(res.a.name)) continue;
+      if (res.status === "fail" || res.status === "none") continue;
+      for (const p of res.pts) {
+        if (p.manual) continue;
+        const ex = !p.inc;
+        if (!!p.r.calExcluded !== ex) n++;
+        p.r.calExcluded = ex; p.r.calAuto = ex ? { why: p.why, short: p.short, by } : null;
+      }
+    }
+    if (state.calIgnore) for (const k of names || Object.keys(state.calIgnore)) delete state.calIgnore[k];
+    return n;
+  }
+  function autoApplyCal() {
+    if (!state.settings.cal_auto_apply) return 0;
+    const n = applyCalSuggest(null, "otomatik");
+    if (n) { refreshBatch(); state.calAutoMsg = n; }
+    return n;
+  }
+  const calIgnored = (name) => !!(state.calIgnore && state.calIgnore[name]);
+
   function renderCalWarn() {
     const box = $("calWarn"), cals = calSamples(), parts = [];
     if (cals.length) {
@@ -1453,11 +1596,17 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
         if (fac.length || wSug) parts.push(`<span>💡 Kalibrasyon önerisi: ${[fac.length ? `${fac.length} maddede konsantrasyon katsayısı` : "", wSug ? "1/x ağırlıklandırma" : ""].filter(Boolean).join(", ")}. <button data-cw="calConcSec">Önerileri gör</button></span>`);
       }
     }
+    if (cals.length >= 2) {
+      const sug = calSuggestAll().filter((x) => !calIgnored(x.a.name));
+      const pend = sug.filter((x) => x.status === "suggest" && x.pending), nP = pend.reduce((u, x) => u + x.pending, 0), nF = sug.filter((x) => x.status === "fail").length;
+      if (state.calAutoMsg) parts.push(`<span>💡 <b>Kalibrasyon ayıklama:</b> ${state.calAutoMsg} nokta otomatik olarak eğriden çıkarıldı/geri alındı. <button data-cw="calCurveSec">Göster</button></span>`);
+      if (nP || nF) parts.push(`<span>💡 <b>Kalibrasyon ayıklama önerisi:</b> ${nP ? `${pend.length} maddede ${nP} noktada değişiklik öneriliyor` : ""}${nP && nF ? " · " : ""}${nF ? `<b>${nF} maddede kalibrasyon kabul edilemez</b>` : ""}. <button data-cw="calCurveSec">Önerileri göster</button>${nP ? ' <button class="primary" data-cw="calApplyAll">Tüm önerileri uygula</button>' : ""}</span>`);
+    }
     if (state.typesPending && state.samples.some((sr) => sr.sampleType === "sample"))
       parts.unshift(`<span>Numuneler yüklendi: <b>blank, QC / spike ve diğer tipleri siz tanımlayın</b> (program dosya adından tahmin etmez). <button data-cw="types">Numune tipleri</button></span>`);
     box.innerHTML = parts.join(""); box.hidden = !parts.length;
   }
-  $("calWarn").addEventListener("click", (e) => { const b = e.target.closest("[data-cw]"); if (b) { if (b.dataset.cw === "types") showTab("types"); else showTab("calib", b.dataset.cw); } });
+  $("calWarn").addEventListener("click", (e) => { const b = e.target.closest("[data-cw]"); if (b && b.dataset.cw === "calApplyAll") { const n = applyCalSuggest(null, "program önerisi, analist uyguladı"); state.calAutoMsg = 0; batchChanged(); toast(`Kalibrasyon: ${n} nokta değişti`); return; } if (b) { if (b.dataset.cw === "calCurveSec") state.calAutoMsg = 0; if (b.dataset.cw === "types") showTab("types"); else showTab("calib", b.dataset.cw); } });
   $("smpCard").addEventListener("click", (e) => { if (e.target.closest("[data-go2]")) showTab("types"); });
 
   // sürükleme
@@ -1953,12 +2102,27 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const ref = (name) => (state.samples[0] ? state.samples[0].results.find((r) => r.analyte.name === name) : null);
     if (!state.calAnalyte || !targets.some((a) => a.name === state.calAnalyte)) state.calAnalyte = targets.length ? (targets.find((a) => a.name === "Fentanyl") || targets[0]).name : null;
     const curveOk = (c) => c && (c.r2 === null || c.r2 >= state.settings.cal_min_r2) && c.n >= state.settings.cal_min_points;
+    const sugBy = Object.fromEntries(calSuggestAll().map((x) => [x.a.name, x]));
     $("calAnalytes").innerHTML = targets.map((a) => {
-      const c = ref(a.name) && ref(a.name).curve;
-      return `<button data-an="${esc(a.name)}" aria-current="${a.name === state.calAnalyte}"><span>${esc(a.name)}</span><span class="r2 ${c && !curveOk(c) ? "bad" : ""}">${c ? "R² " + (c.r2 !== null ? c.r2.toFixed(3) : "—") : "—"}</span></button>`;
+      const c = ref(a.name) && ref(a.name).curve, sg = sugBy[a.name];
+      const tag = !sg || calIgnored(a.name) ? "" : sg.status === "fail" ? '<span class="ctag e">kabul edilemez</span>' : sg.status === "suggest" && sg.pending ? `<span class="ctag w">${sg.pending} öneri</span>` : "";
+      return `<button data-an="${esc(a.name)}" aria-current="${a.name === state.calAnalyte}"><span>${esc(a.name)}</span>${tag}<span class="r2 ${c && !curveOk(c) ? "bad" : ""}">${c ? "R² " + (c.r2 !== null ? c.r2.toFixed(3) : "—") : "—"}</span></button>`;
     }).join("");
+    renderCalSugBox(sugBy[state.calAnalyte]);
     drawCalChart();
     renderCalSummary(targets, ref, curveOk);
+  }
+  function renderCalSugBox(sg) {
+    const box = $("calSugBox");
+    if (!sg || sg.status === "none" || calSamples().length < 2) { box.hidden = true; box.innerHTML = ""; return; }
+    const st = (x) => x && x.c ? `R² <b>${x.c.r2 !== null ? x.c.r2.toFixed(4) : "—"}</b> · ${x.n}/${sg.pts.length} nokta · doğruluk dışı <b class="${x.nOut ? "bad" : ""}">${x.nOut}</b>` : "eğri yok";
+    let h = `<div class="cmp"><div>Şu an: ${st(sg.before)}</div>`;
+    if (sg.status === "fail") h += `</div><div class="calfail">✕ <b>Kalibrasyon kabul edilemez:</b> ${esc(sg.fail)}. Nokta önerilmedi; eğri olduğu gibi gösteriliyor.</div>`;
+    else if (sg.pending && !calIgnored(sg.a.name)) h += `<div>Öneri uygulanırsa: ${st(sg.after)}</div><div><button class="primary" id="calSugApply">Bu maddede önerileri uygula</button> <button id="calSugIgnore">Önerileri yoksay</button></div></div>`;
+    else h += `<div class="ok">${sg.suggest.length ? "✓ Öneriler uygulanmış" : "✓ Çıkarılması önerilen nokta yok"}</div></div>`;
+    const warnLv = sg.levels.filter((l) => l.single || l.rsdBad);
+    if (warnLv.length) h += warnLv.map((l) => `<div class="calfail">⚠ ${fmtConc(l.x)}${esc(unitTxt())}: ${l.single ? `${l.n} tekrarın yalnız 1'i kaldı — tekrarlar arası tutarsız${l.rsd !== null ? "" : ""}` : `tekrarlar arası RSD %${l.rsd.toFixed(1)} (sınır %${state.settings.cal_rep_rsd_pct}) — enjeksiyon tekrarlanabilirliğini kontrol edin`}</div>`).join("");
+    box.innerHTML = h; box.hidden = false;
   }
   function drawCalChart() {
     const cv2 = $("calChart"), ctx2 = cv2.getContext("2d"), box = cv2.parentElement, dpr = window.devicePixelRatio || 1;
@@ -1990,28 +2154,48 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     ctx2.save(); ctx2.beginPath(); ctx2.rect(P.l, P.t, W - P.l - P.r, H - P.t - P.b); ctx2.clip();
     if (hasLs) curveLine((x) => (a.lsCurveA2 || 0) * x * x + a.lsCurveA1 * x + (a.lsCurveA0 || 0), cls, [6, 4]);
     if (c) curveLine((x) => c.a2 * x * x + c.a1 * x + c.a0, cq, []);
+    const sgC = calSuggestAll().find((x) => x.a.name === name);
+    const sugSet = new Set(sgC && sgC.pending && !calIgnored(name) ? sgC.suggest.filter((q) => !q.r.calExcluded).map((q) => q.sr.file.sampleName + "|" + q.x) : []);
     for (const p of valid) {
+      if (sugSet.has(p[0] + "|" + p[1])) { const px = X(p[1]), py = Y(p[2]); ctx2.strokeStyle = cerr; ctx2.lineWidth = 2.4; ctx2.beginPath(); ctx2.moveTo(px - 6, py - 6); ctx2.lineTo(px + 6, py + 6); ctx2.moveTo(px + 6, py - 6); ctx2.lineTo(px - 6, py + 6); ctx2.stroke(); continue; }
       const bad = p[5] !== null && Math.abs(p[5] - 100) > C.CAL.accuracyLimit(p[1], c ? c.xmin : p[1], state.settings.cal_accuracy_pct, state.settings.cal_accuracy_lloq_pct);
       ctx2.beginPath(); ctx2.arc(X(p[1]), Y(p[2]), 5, 0, Math.PI * 2);
       if (p[3]) { ctx2.fillStyle = bad ? cerr : cq; ctx2.fill(); } else { ctx2.strokeStyle = muted; ctx2.lineWidth = 2; ctx2.stroke(); }
     }
     ctx2.restore();
-    $("calLegend").innerHTML = `<span class="lg-q">Bu seri: ${c ? "eğri + noktalar" : "noktalar"}</span>` + (hasLs ? `<span class="lg-ls">LabSolutions eğrisi (metot TXT'si)</span>` : "") + `<span style="color:var(--muted)">○ eğriden çıkarılan · <span style="color:var(--err-fg)">●</span> doğruluk sınırı dışında</span>`;
+    $("calLegend").innerHTML = `<span class="lg-q">Bu seri: ${c ? "eğri + noktalar" : "noktalar"}</span>` + (hasLs ? `<span class="lg-ls">LabSolutions eğrisi (metot TXT'si)</span>` : "") + `<span style="color:var(--muted)">○ eğriden çıkarılan · <span style="color:var(--err-fg)">●</span> doğruluk sınırı dışında${sugSet.size ? ' · <b style="color:var(--err-fg)">✕</b> çıkarılması önerilen' : ""}</span>`;
     const eq = (k) => (k.a2 ? `${(+k.a2.toPrecision(5))}·x² + ` : "") + `${+k.a1.toPrecision(6)}·x ${k.a0 >= 0 ? "+" : "−"} ${Math.abs(+k.a0.toPrecision(4))}`;
     let h = c ? `<span><b>y = ${eq(c)}</b> · R² ${c.r2 !== null ? c.r2.toFixed(5) : "—"} · n ${c.n} · ${c.model === "quadratic" ? "ikinci derece" : "doğrusal"}, ${c.weighting === "none" ? "ağırlıksız" : c.weighting} · aralık ${fmtConc(c.xmin)}–${fmtConc(c.xmax)}${esc(unitTxt())}</span>` : `<span>Eğri kurulamadı: en az 2 farklı seviyede kalibratör gerekli.</span>`;
     if (hasLs) h += `<span style="color:var(--ls)">LabSolutions (metot): y = ${eq({ a2: a.lsCurveA2 || 0, a1: a.lsCurveA1, a0: a.lsCurveA0 || 0 })}${c ? ` · eğim farkı ${((c.a1 / a.lsCurveA1 - 1) * 100).toFixed(1)}%` : ""}</span>`;
     $("calEq").innerHTML = h;
     // nokta tablosu
-    const rows = calSamples().map((sr) => {
+    const sgP = sgC ? new Map(sgC.pts.map((q) => [q.r, q])) : new Map();
+    const lvInfo = sgC ? new Map(sgC.levels.map((l) => [+l.x.toPrecision(10), l])) : new Map();
+    const repNo = new Map(), seen = {}; let lastLv = null;
+    const rows = [];
+    calSamples().forEach((sr) => {
       const r = sr.results.find((x) => x.analyte.name === name); const y = r ? C.calResponse(r) : null;
+      const nomK = sr.calConc !== null ? +(sr.calConc * C.concFactor(a)).toPrecision(10) : null;
+      if (nomK !== null && nomK !== lastLv && lvInfo.has(nomK)) {
+        const l = lvInfo.get(nomK); lastLv = nomK;
+        rows.push(`<tr class="lvh${l.single || l.rsdBad ? " lvbad" : ""}"><td colspan="8">${fmtConc(l.x)}${esc(unitTxt())} · ${l.n} tekrar${l.rsd !== null ? ` · RSD %${l.rsd.toFixed(1)} ${l.rsdBad ? "⚠" : "✓"}` : ""} · kalan ${l.kept}/${l.n}${l.single ? " · ⚠ tek tekrar kaldı" : ""}</td></tr>`);
+      }
+      seen[nomK] = (seen[nomK] || 0) + 1; repNo.set(sr, seen[nomK]);
+      const q = r ? sgP.get(r) : null;
+      const sugTxt = r && r.calManual ? `<span class="note" style="font-style:normal">elle ${r.calExcluded ? "çıkarıldı" : "dahil"}</span>`
+        : r && r.calExcluded && r.calAuto ? `<span class="why">✕ çıkarıldı (${esc(r.calAuto.by)}): ${esc(r.calAuto.why || "")}</span>`
+        : q && !q.inc && !calIgnored(name) && sgC.status !== "fail" ? `<span class="why">✕ öneri: çıkar — ${esc(q.why)}</span>` : "";
+      rows.push(rowHtml(sr, r, y) .replace("<td>" + esc(sr.file.sampleName) + "</td>", `<td>${esc(sr.file.sampleName)} <span class="note" style="font-style:normal">T${repNo.get(sr)}</span></td>`).replace("</tr>", `<td>${sugTxt}</td></tr>`));
+    });
+    function rowHtml(sr, r, y) {
       const nom = sr.calConc !== null ? sr.calConc * C.concFactor(a) : null;
       const acc = r ? r.calAccuracy : null, lim = c && nom !== null ? C.CAL.accuracyLimit(nom, c.xmin, state.settings.cal_accuracy_pct, state.settings.cal_accuracy_lloq_pct) : null;
       return `<tr><td>${esc(sr.file.sampleName)}</td><td class="n">${fmtConc(nom)}</td><td class="n">${y === null ? "—" : (+y.toPrecision(5))}</td>` +
         `<td class="n">${r && r.conc !== null ? fmtConc(r.conc) : "—"}</td><td class="n">${acc === null ? "—" : `<span class="dec ${lim !== null && Math.abs(acc - 100) > lim ? "dec-FAIL" : "dec-PASS"}">${acc.toFixed(1)}</span>`} ${lim !== null ? `<span class="tol">±${lim}</span>` : ""}</td>` +
         `<td><label><input type="checkbox" data-inc="${state.samples.indexOf(sr)}" ${r && !r.calExcluded ? "checked" : ""} ${!r || y === null ? "disabled" : ""}> eğriye dahil</label></td>` +
         `<td><button class="link" data-peak="${state.samples.indexOf(sr)}" title="Bu kalibratörde ${esc(name)} pikini İnceleme ekranında aç">Piki göster</button></td></tr>`;
-    });
-    $("calPoints").innerHTML = rows.length ? "<thead><tr><th>Kalibratör</th><th class='n'>Kons.</th><th class='n'>Yanıt</th><th class='n'>Geri hesap</th><th class='n'>Doğruluk %</th><th></th><th></th></tr></thead><tbody>" + rows.join("") + "</tbody>" : "";
+    }
+    $("calPoints").innerHTML = rows.length ? "<thead><tr><th>Kalibratör</th><th class='n'>Kons.</th><th class='n'>Yanıt</th><th class='n'>Geri hesap</th><th class='n'>Doğruluk %</th><th></th><th></th><th>Öneri / neden</th></tr></thead><tbody>" + rows.join("") + "</tbody>" : "";
   }
   // Öneriler: LabSolutions sonuçlarından madde başına katsayı, geniş aralıkta 1/x
   function renderSuggest(cals) {
@@ -2094,6 +2278,8 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     $("calSummary").innerHTML = h + "</tbody>";
   }
   $("view-calib").addEventListener("click", (e) => {
+    if (e.target.id === "calSugApply") { const n = applyCalSuggest([state.calAnalyte], "program önerisi, analist uyguladı"); batchChanged(); toast(`${state.calAnalyte}: ${n} nokta değişti`); return; }
+    if (e.target.id === "calSugIgnore") { (state.calIgnore = state.calIgnore || {})[state.calAnalyte] = true; renderCalib(); renderCalWarn(); return; }
     const an = e.target.closest("[data-an]"); if (an) { state.calAnalyte = an.dataset.an; renderCalib(); return; }
     const pk = e.target.closest("[data-peak]");
     if (pk) {   // kalibratör noktasının pikini İnceleme ekranında aç; oradaki "Eğriyi göster" geri getirir
@@ -2109,7 +2295,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     if (inp.dataset.s !== undefined) { setCalConc(state.samples[+inp.dataset.s], inp.value); batchChanged(); return; }
     if (inp.dataset.inc !== undefined) {
       const r = state.samples[+inp.dataset.inc].results.find((x) => x.analyte.name === state.calAnalyte);
-      if (r) { r.calExcluded = !inp.checked; batchChanged(); }
+      if (r) { r.calExcluded = !inp.checked; r.calManual = true; r.calAuto = null; batchChanged(); }
     }
   });
   new ResizeObserver(() => { if (!$("view-calib").hidden) drawCalChart(); }).observe($("calChart").parentElement);
@@ -2266,6 +2452,12 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     max_background_ratio: "Yüksek arka plan eşiği (baseline / pik yüksekliği)",
     qual_noisy_bg_pct: "“İkincil iyon gürültülü” uyarısı: zemin net ikincil pikin bu %'si veya fazlasıysa (0 = kapalı)",
     qual_noisy_sn: "“İkincil iyon gürültülü” uyarısı: ikincil iyon S/N bu değerin altındaysa (0 = kapalı)",
+    cal_istd_rep_pct: "Kalibrasyon ayıklama: tekrarın ISTD alanı seviyedeki tekrarların ortancasından bu kadar (±%) farklıysa çıkar (0 = kapalı)",
+    cal_rep_rsd_pct: "Kalibrasyon ayıklama: seviye içi tekrar RSD uyarı sınırı (%)",
+    cal_min_reps: "Kalibrasyon ayıklama: her seviyede en az kalan tekrar",
+    cal_keep_pct: "Kalibrasyon ayıklama: noktaların en az bu %'si kalmalı",
+    cal_min_levels: "Kalibrasyon ayıklama: en az seviye sayısı",
+    cal_auto_apply: "Kalibrasyon ayıklama: kalibratör yüklenince önerileri otomatik uygula",
     auto_neg_ratio_pct: "Otomatik pik yok: iyon oranı beklenenden bu kadar (göreli ±%) veya daha çok saparsa (0 = kapalı)",
     auto_neg_rt_pct: "Otomatik pik yok: RT beklenen RT'den bu kadar (±%) veya daha çok saparsa (0 = kapalı)",
     auto_neg_conc_lt: "Otomatik pik yok: konsantrasyon bu değerin altındaysa, eksiler dahil (0 = kapalı)",
@@ -2298,6 +2490,7 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
     const reint = k in C.INT_DEFAULTS;
     state.samples.forEach((sr) => sr.results.forEach((r) => { if (reint && r.quantTrace && !C.isManual(r)) C.reintegrateAuto(r, state.settings); else C.updateFlags(r, state.settings); }));
     refreshBatch();
+    if (k === "cal_auto_apply" && state.settings.cal_auto_apply) autoApplyCal();
     renderAll(); toast(reint ? "Otomatik entegrasyonlar yeni ayarla yenilendi (manuel olanlar korundu)." : k.startsWith("auto_neg") ? `Otomatik “pik yok” kuralları uygulandı: ${state.autoCount || 0} sonuç` : "Uyarılar güncellendi.");
   });
   $("reintegrateAll").addEventListener("click", () => {
@@ -2366,6 +2559,20 @@ details.more .readout { grid-template-columns: minmax(0, 1fr); }
       calRows.push([a.name, c.model, c.weighting, rn(c.a2, 8), rn(c.a1, 8), rn(c.a0, 8), rn(c.r2, 5), c.n, `${c.xmin}–${c.xmax} ${state.settings.conc_unit || ""}`.trim(),
         c.points.map((p) => `${p[1]}: ${p[5] === null ? "—" : Math.round(p[5])}${p[3] ? "" : " (çıkarıldı)"}`).join("; "), ls]);
     });
+    calRows.push([], ["Eğriden çıkarılan noktalar"], ["Kullanılan ayıklama kuralı", calRuleText()],
+      ["Madde", "Seviye", "Tekrar", "Dosya", "Durum", "Neden", "Kim"]);
+    state.samples[0].results.forEach((r0) => {
+      const a = r0.analyte; if (C.isIstd(a)) return;
+      const seen = {};
+      calSamples().forEach((sr) => {
+        const r = sr.results.find((x) => x.analyte.name === a.name); const x = C.nominal(sr, a); if (!r || x === null) return;
+        const k = +x.toPrecision(10); seen[k] = (seen[k] || 0) + 1;
+        if (!r.calExcluded) return;
+        calRows.push([a.name, rn(x, 6), "T" + seen[k], sr.file.fileName, "çıkarıldı", r.calAuto ? r.calAuto.why : "—", r.calManual ? "analist (elle)" : r.calAuto ? r.calAuto.by : "—"]);
+      });
+    });
+    const sugW = calSuggestAll().filter((x) => x.status === "fail" || x.levels.some((l) => l.single));
+    if (sugW.length) { calRows.push([], ["Uyarılar"]); sugW.forEach((x) => { if (x.status === "fail") calRows.push([x.a.name, "kalibrasyon kabul edilemez: " + x.fail]); x.levels.filter((l) => l.single).forEach((l) => calRows.push([x.a.name, `${l.x}: ${l.n} tekrarın yalnız 1'i kaldı (tekrarlar arası tutarsız)`])); }); }
     X.utils.book_append_sheet(wb, sheet(calRows), "Kalibrasyon");
     const now = new Date();
     X.utils.book_append_sheet(wb, sheet([["Program", "LCMS Eval (tarayıcı) 0.1"], ["Tarih", now.toLocaleString("tr-TR")], ["Metot", state.method.name],

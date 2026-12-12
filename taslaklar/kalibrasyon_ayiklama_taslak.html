@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Taslak: Kalibrasyonda tekrarlar ve otomatik ayıklama önerisi</title>
+<style>
+:root { --bg: #f3f5f8; --surface: #fff; --surface-2: #eef1f5; --fg: #18202c; --muted: #5a6577; --line: #d8dee7;
+  --quant: #1f6fb4; --ok-bg: #e4f3e8; --ok-fg: #1d6b35; --warn-bg: #fff1cf; --warn-fg: #7a5200; --err-bg: #fde0de; --err-fg: #9b1c14;
+  --sans: "Segoe UI", system-ui, sans-serif; --mono: Consolas, ui-monospace, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; padding: 18px; }
+h1 { font-size: 18px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 0 0 10px; }
+.lead { color: var(--muted); margin: 0 0 16px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.num { display: inline-block; background: var(--quant); color: #fff; border-radius: 50%; width: 22px; height: 22px; text-align: center; line-height: 22px; font-size: 12px; margin-right: 6px; }
+button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 6px; padding: 6px 11px; }
+button.primary { background: var(--quant); border-color: var(--quant); color: #fff; }
+.new { outline: 3px solid #f2b705; outline-offset: 2px; border-radius: 6px; }
+.note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); }
+.grid { display: grid; grid-template-columns: 220px 1fr; gap: 14px; }
+.list div { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 6px; font-size: 13px; }
+.list .cur { background: #c9dcf3; font-weight: 600; }
+.tag { font-size: 11px; border-radius: 10px; padding: 1px 7px; font-weight: 600; white-space: nowrap; }
+.t-w { background: var(--warn-bg); color: var(--warn-fg); } .t-e { background: var(--err-bg); color: var(--err-fg); } .t-ok { background: var(--ok-bg); color: var(--ok-fg); }
+.cmp { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.cmp div { background: var(--surface-2); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+.cmp b { font-family: var(--mono); font-size: 15px; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { padding: 5px 7px; border-bottom: 1px solid var(--surface-2); text-align: left; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; background: var(--surface-2); }
+td.n { font-family: var(--mono); text-align: right; }
+tr.ex td { color: #8a94a3; } tr.ex td.why { color: var(--err-fg); font-weight: 600; white-space: normal; }
+tr.lv td { background: #f7f9fb; font-weight: 600; }
+.bad { color: var(--err-fg); font-weight: 600; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.set label { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--surface-2); font-size: 13px; }
+.set input[type=number] { width: 70px; }
+.xl td, .xl th { font-family: var(--mono); font-size: 12px; }
+.q { background: #eef5fd; border: 1px solid #c4dbf3; border-radius: 8px; padding: 10px 14px; }
+</style>
+</head>
+<body>
+<h1>Taslak: Kalibrasyonda tekrarlar ve otomatik ayıklama önerisi</h1>
+<p class="lead">Yer: ☰ Diğer → <b>Kalibrasyon eğrileri</b>. Sarı çerçeveli yerler yeni. Örnek veriler uydurmadır (Cocain, 6 seviye × 5 tekrar = 30 nokta).</p>
+
+<div class="step">
+  <h2><span class="num">1</span>Kalibratörleri yükleyince üstte öneri şeridi</h2>
+  <div class="bar new">💡 <b>Kalibrasyon ayıklama önerisi:</b> 9 maddede 14 noktanın eğriden çıkarılması öneriliyor · 1 maddede kalibrasyon kabul edilemez
+    <span style="flex:1"></span><button>Önerileri göster</button><button class="primary">Tüm önerileri uygula</button></div>
+  <p class="note">Mevcut sarı şeridin (eksik konsantrasyon, 1/x önerisi…) yanına eklenir. Ayarlar'da “kalibratör yüklenince önerileri otomatik uygula” açıksa öneriler kendiliğinden uygulanır, şeritte “14 nokta otomatik çıkarıldı — göster / geri al” yazar.</p>
+</div>
+
+<div class="step">
+  <h2><span class="num">2</span>Kalibrasyon eğrileri sayfası (madde seçili: Cocain)</h2>
+  <div class="grid">
+    <div class="list">
+      <div><span>Morfin</span><span class="tag t-ok">✓</span></div>
+      <div><span>Amfetamin</span><span class="tag t-w">1 öneri</span></div>
+      <div class="cur"><span>Cocain</span><span class="tag t-w">3 öneri</span></div>
+      <div><span>Benzoilecgonine</span><span class="tag t-ok">✓</span></div>
+      <div><span>THC-COOH</span><span class="tag t-e">kabul edilemez</span></div>
+      <div><span>Ketamine</span><span class="tag t-w">2 öneri</span></div>
+      <div><span>…</span><span></span></div>
+    </div>
+    <div>
+      <div class="new" style="padding:8px">
+        <div class="cmp">
+          <div>Şu an: R² <b>0.9871</b> · 30/30 nokta · doğruluk dışı <b class="bad">4</b></div>
+          <div>Öneri uygulanırsa: R² <b>0.9986</b> · 27/30 nokta · doğruluk dışı <b>0</b></div>
+          <div><button class="primary">Bu maddede önerileri uygula</button> <button>Önerileri yoksay</button></div>
+        </div>
+      </div>
+      <svg viewBox="0 0 640 250" width="100%" style="max-width:720px;display:block;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px">
+        <line x1="50" y1="220" x2="620" y2="220" stroke="#999"/><line x1="50" y1="20" x2="50" y2="220" stroke="#999"/>
+        <text x="330" y="245" font-size="11" fill="#5a6577" text-anchor="middle">kons. (ppb)</text>
+        <text x="14" y="120" font-size="11" fill="#5a6577" transform="rotate(-90 14 120)">alan / ISTD</text>
+        <line x1="52" y1="218" x2="610" y2="30" stroke="#1f6fb4" stroke-width="2"/>
+        <g fill="#1f6fb4">
+          <circle cx="57" cy="216" r="4"/><circle cx="59" cy="215" r="4"/><circle cx="56" cy="217" r="4"/><circle cx="58" cy="216" r="4"/>
+          <circle cx="63" cy="214" r="4"/><circle cx="62" cy="215" r="4"/><circle cx="64" cy="214" r="4"/><circle cx="63" cy="213" r="4"/><circle cx="62" cy="214" r="4"/>
+          <circle cx="75" cy="210" r="4"/><circle cx="76" cy="211" r="4"/><circle cx="74" cy="210" r="4"/><circle cx="75" cy="209" r="4"/>
+          <circle cx="107" cy="200" r="4"/><circle cx="108" cy="199" r="4"/><circle cx="106" cy="200" r="4"/><circle cx="107" cy="201" r="4"/><circle cx="108" cy="200" r="4"/>
+          <circle cx="163" cy="181" r="4"/><circle cx="164" cy="182" r="4"/><circle cx="162" cy="180" r="4"/><circle cx="163" cy="181" r="4"/><circle cx="164" cy="181" r="4"/>
+          <circle cx="607" cy="31" r="4"/><circle cx="606" cy="33" r="4"/><circle cx="608" cy="30" r="4"/>
+        </g>
+        <g stroke="#9b1c14" stroke-width="2.2" fill="none">
+          <path d="M53 197 l8 8 M61 197 l-8 8"/><path d="M71 186 l8 8 M79 186 l-8 8"/><path d="M603 64 l8 8 M611 64 l-8 8"/>
+        </g>
+        <line x1="61" y1="200" x2="150" y2="150" stroke="#9b1c14" stroke-width=".8"/><text x="152" y="148" font-size="11" fill="#9b1c14">0.5 ppb T4: sapma %+141</text>
+        <line x1="79" y1="188" x2="150" y2="125" stroke="#9b1c14" stroke-width=".8"/><text x="152" y="123" font-size="11" fill="#9b1c14">2 ppb T3: ISTD %−55</text>
+        <text x="500" y="80" font-size="11" fill="#9b1c14">50 ppb T2: %−17</text>
+        <text x="420" y="236" font-size="11" fill="#5a6577">● eğride   ✕ çıkarılması önerilen</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<div class="step">
+  <h2><span class="num">3</span>Nokta tablosu: seviye başına tekrarlar, öneri ve gerekçe</h2>
+  <table>
+    <tr><th>Seviye</th><th>Tekrar</th><th>Alan/ISTD</th><th>ISTD alanı (seviye ort.'na göre)</th><th>Geri hesap</th><th>Sapma</th><th class="new">Öneri / neden</th><th>Eğriye dahil</th></tr>
+    <tr class="lv"><td colspan="8">0.5 ppb · 5 tekrar · RSD %3.1 ✓ (T4 hariç) · kalan 4/5</td></tr>
+    <tr><td>0.5</td><td>T1</td><td class="n">0.00154</td><td class="n">%+2</td><td class="n">0.51</td><td class="n">%+2</td><td></td><td>☑</td></tr>
+    <tr><td>0.5</td><td>T2</td><td class="n">0.00151</td><td class="n">%−1</td><td class="n">0.50</td><td class="n">%0</td><td></td><td>☑</td></tr>
+    <tr class="ex"><td>0.5</td><td>T4</td><td class="n">0.00362</td><td class="n">%+3</td><td class="n">1.21</td><td class="n bad">%+141</td><td class="why">✕ çıkar: geri hesap sapması %+141 (en düşük seviyede sınır ±%20)</td><td>☐</td></tr>
+    <tr class="lv"><td colspan="8">2 ppb · 4 tekrar · RSD %2.4 ✓ (T3 hariç) · kalan 3/4</td></tr>
+    <tr class="ex"><td>2</td><td>T3</td><td class="n">0.00911</td><td class="n bad">%−55</td><td class="n">2.92</td><td class="n bad">%+46</td><td class="why">✕ çıkar: ISTD alanı tekrar ortalamasından %−55 farklı (sınır ±%30) → enjeksiyon sorunu</td><td>☐</td></tr>
+    <tr class="lv"><td colspan="8">50 ppb · 4 tekrar · RSD %6.8 ✓ · kalan 3/4</td></tr>
+    <tr class="ex"><td>50</td><td>T2</td><td class="n">0.1311</td><td class="n">%+4</td><td class="n">41.6</td><td class="n bad">%−17</td><td class="why">✕ çıkar: geri hesap sapması %−17 (sınır ±%15)</td><td>☐</td></tr>
+  </table>
+  <p class="note">Satıra tıklayınca o kalibratörün piki açılır (şimdiki gibi). “Eğriye dahil” kutucuğu her zaman elle değiştirilebilir; elle yaptığınız değişiklik öneriyle çakışırsa sizinki geçerli olur.</p>
+</div>
+
+<div class="step">
+  <h2><span class="num">4</span>Tek tekrar kalırsa ve kabul edilemezse</h2>
+  <table>
+    <tr class="lv"><td style="background:var(--err-bg);color:var(--err-fg)">⚠ 10 ppb: 5 tekrarın yalnız 1'i kaldı — tekrarlar arası tutarsız (RSD %38). Ayar “her seviyede en az 1 tekrar” olduğu için izin verildi; Excel'e uyarı yazılır.</td></tr>
+    <tr class="lv"><td style="background:var(--err-bg);color:var(--err-fg)">✕ THC-COOH: kalibrasyon kabul edilemez — kurallar sağlanınca yalnız 4 seviye kalıyor (en az 5 gerekli). Nokta çıkarılmadı; eğri olduğu gibi gösteriliyor.</td></tr>
+  </table>
+  <p class="note">Varsayılan “her seviyede en az 2 tekrar”: bu durumda program o seviyede tek tekrara inmez, seviyedeki en iyi 2 tekrarı tutar ve sapma varsa “kabul edilemez” der.</p>
+</div>
+
+<div class="two">
+  <div class="step">
+    <h2><span class="num">5</span>Ayarlar (yeni satırlar)</h2>
+    <div class="set new" style="padding:6px">
+      <label>Geri hesap sapma sınırı (±%) <input type="number" value="15"></label>
+      <label>En düşük seviyede sapma sınırı (±%) <input type="number" value="20"></label>
+      <label>Tekrar ISTD alanı farkı sınırı (±%) <input type="number" value="30"></label>
+      <label>Seviye içi tekrar RSD uyarı sınırı (%) <input type="number" value="15"></label>
+      <label>Her seviyede en az kalan tekrar <input type="number" value="2"></label>
+      <label>Kalan nokta oranı en az (%) <input type="number" value="75"></label>
+      <label>En az seviye sayısı <input type="number" value="5"></label>
+      <label>Kalibratör yüklenince önerileri otomatik uygula <input type="checkbox"></label>
+    </div>
+    <p class="note">İlk iki satır, Ayarlar'daki mevcut “Kalibratör doğruluk sınırı” satırlarının kendisidir (yeni ayar değil); diğerleri yeni.</p>
+  </div>
+  <div class="step">
+    <h2><span class="num">6</span>Excel: “Kalibrasyon” sayfasına eklenenler</h2>
+    <table class="xl">
+      <tr><th>Madde</th><th>Seviye</th><th>Tekrar</th><th>Dosya</th><th>Durum</th><th>Neden</th><th>Kim</th></tr>
+      <tr><td>Cocain</td><td>0.5</td><td>T4</td><td>0.5 ppb kalb_004</td><td>çıkarıldı</td><td>sapma %+141</td><td>program önerisi, analist uyguladı</td></tr>
+      <tr><td>Cocain</td><td>2</td><td>T3</td><td>2 ppb kalb_003</td><td>çıkarıldı</td><td>ISTD %−55</td><td>otomatik</td></tr>
+      <tr><td>Morfin</td><td>5</td><td>T1</td><td>5 ppb kalb_001</td><td>çıkarıldı</td><td>—</td><td>analist (elle)</td></tr>
+    </table>
+    <p class="note">Sayfanın başında kullanılan kural metin olarak yazılır (ör. “Geri hesap ±%15, en düşükte ±%20; tekrar ISTD ±%30; seviyede en az 2 tekrar; noktaların en az %75'i; en az 5 seviye; en kötü nokta teker teker çıkarılır”). Bu metni SOP'nize koyabilirsiniz.</p>
+  </div>
+</div>
+
+<div class="step q">
+  <h2>Nasıl karar veriyor? (sırasıyla)</h2>
+  <ol style="margin:0 0 0 18px;padding:0">
+    <li>Her seviyede tekrarların ISTD alanı ortalamaya göre kontrol edilir; ±%30 dışı tekrar “enjeksiyon sorunu” olarak önerilir.</li>
+    <li>Eğri kurulur, her nokta geri hesaplanır. Sınırı aşan varsa <b>en kötü tek nokta</b> çıkarılır, eğri yeniden kurulur; sınırı aşan kalmayana kadar tekrar.</li>
+    <li>Bir çıkarma; seviyedeki en az tekrar, %75 nokta ya da en az seviye sınırını bozacaksa yapılmaz → madde “kabul edilemez” olarak işaretlenir.</li>
+    <li>R²'ye bakılarak nokta seçilmez; R² yalnızca sonuç olarak gösterilir.</li>
+  </ol>
+</div>
+</body>
+</html>
